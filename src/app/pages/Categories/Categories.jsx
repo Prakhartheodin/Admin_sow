@@ -442,7 +442,7 @@ export const Categories = () => {
       ),
       Category: el.name,
       "Sub Categories": subCategories.length,
-      View: <RemoveRedEyeIcon onClick={()=>handelView(el._id)} />,
+      "View Sub Categories": <RemoveRedEyeIcon onClick={()=>handelView(el._id)} />,
       Update: <BorderColor onClick={()=>handelEditCategoryOpen(el)} />,
       Delete: <DeleteIcon onClick={()=>handleDeleteClick(el._id)} />,
     };
@@ -481,14 +481,28 @@ export const Categories = () => {
 
       <CustomTabPanel value={value} index={0}>
        
-      <Box sx={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"20px"}}>
+      <Box sx={{
+        display: "flex",
+        flexDirection: { xs: "column", sm: "row" },
+        justifyContent: "space-between",
+        alignItems: { xs: "flex-start", sm: "center" },
+        marginBottom: "20px",
+        gap: { xs: 2, sm: 0 }
+      }}>
             {/* <TextField fullWidth label="Search" /> */}
-            <Box sx={{display:"flex",justifyContent:"left",alignItems:"center"}}>
+            <Box sx={{
+              display: "flex",
+              justifyContent: { xs: "center", sm: "left" },
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 1,
+              width: { xs: "100%", sm: "auto" }
+            }}>
             <TextField
           label="Search"
           id="outlined-start-adornment"
           size='small'
-          sx={{ m: 1, width: '250px' }}
+          sx={{ m: { xs: 0.5, sm: 1 }, width: { xs: '100%', sm: '250px' } }}
           InputProps={{
             startAdornment: <InputAdornment position="start"><SearchIcon/></InputAdornment>,
           }}

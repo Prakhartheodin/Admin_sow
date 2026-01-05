@@ -18,15 +18,20 @@ import { AllChargersMap } from './AllChargersMap'
 import { PieWidgetDashboard } from './PieWidgetDashboard'
 import { BASE_URL } from '../../Config/BaseUrl'
 import axios from 'axios'
+import './DashboardCardWrapper.css'
+import './MagicBento.css'
+import { useDashboardAnimations } from './DashboardAnimations'
 
-const DashboardPage = ({users}) => (
+const DashboardPage = ({users}) => {
+  useDashboardAnimations();
+  
+  return (
   
   <>
-
     {/* begin::Row */}
     <div className='row g-5 g-xl-10'>
       {/* begin::Col */}
-      <div className='col-md-6 col-lg-6 col-xl-6 col-xxl-6 mb-md-5 ' >
+      <div className='col-md-6 col-lg-6 col-xl-6 col-xxl-6 mb-md-5 magic-bento-card magic-bento-card--border-glow' >
        
         <MixedWidget2
             className='card-xl-stretch mb-xl-8 '
@@ -42,6 +47,7 @@ const DashboardPage = ({users}) => (
       {/* begin::Col */}
       <div className='col-md-6 col-lg-6 col-xl-6 col-xxl-3 ' >
         {/* mb-md-5 mb-xl-10 */}
+      <div className='magic-bento-card magic-bento-card--border-glow'>
       <CardsWidget20
           className=' mb-5'
           description='Total Customer Tickets'
@@ -51,7 +57,9 @@ const DashboardPage = ({users}) => (
           heading="20"
           pending="Resolved"
         />
+        </div>
        
+         <div className='magic-bento-card magic-bento-card--border-glow'>
          <CardsWidget7
           className=' '
           description='Total consumer'
@@ -61,19 +69,23 @@ const DashboardPage = ({users}) => (
           labelColor='dark'
           textColor='gray-300'
           />
+          </div>
       
       </div>
 
      
       <div className='col-md-12 col-lg-12 col-xl-12 col-xxl-3 ' >
         <div className="row">
-        <div className='col-md-6 col-lg-6 col-xl-6 col-xxl-12 mb-md-5  '>
-        
+        <div className='col-md-6 col-lg-6 col-xl-6 col-xxl-12 mb-md-5'>
+        <div className='magic-bento-card magic-bento-card--border-glow'>
         <CardsWidget17 className=' '/>
         </div>
+        </div>
 
-        <div className='col-md-6 col-lg-6 col-xl-6 col-xxl-12 mb-md-5  ' >
+        <div className='col-md-6 col-lg-6 col-xl-6 col-xxl-12 mb-md-5' >
+        <div className='magic-bento-card magic-bento-card--border-glow'>
          <ChartsWidget170 className=' '/>
+         </div>
         </div>
         </div>    
       </div>
@@ -85,38 +97,36 @@ const DashboardPage = ({users}) => (
    
 
 
-   
-
     {/* begin::Row */}
     <div className='row gy-5 gx-xl-8' style={{marginTop:"20px"}}>
-      <div className='col-md-6'>
+      <div className='col-md-6 magic-bento-card magic-bento-card--border-glow'>
         <ChartsWidget3 className='card-xl-stretch mb-xl-8'/>
       </div>
-      <div className='col-md-6'>
+      <div className='col-md-6 magic-bento-card magic-bento-card--border-glow'>
         <PieWidgetDashboard className='card-xl-stretch mb-xl-8'/>
       </div>
     </div>
 
     <div className='row gy-5 gx-xl-8' style={{marginTop:"20px"}}>
-      <div className='col-md-12'>
+      <div className='col-md-12 magic-bento-card magic-bento-card--border-glow'>
        <ChartsWidget6 className='card-xl-stretch mb-xl-8'/>
       </div>
     </div>
 
 	<div className='row gy-5 g-xl-8' style={{marginTop:"20px"}}>
-	  <div className='col-md-12 col-lg-12 col-xl-12 col-xxl-12'>
+	  <div className='col-md-12 col-lg-12 col-xl-12 col-xxl-12 magic-bento-card magic-bento-card--border-glow'>
 	     <AllChargersMap className='card-xl-stretch mb-xl-8'/>
 	   </div>	
 	</div>	
-   
 	 
+ 
 
    
   
-  
     
   </>
-)
+  )
+}
 
 const DashboardWrapper = () => {
   const intl = useIntl()
@@ -136,7 +146,7 @@ const DashboardWrapper = () => {
         console.log("response chargers==>", CustomersData);
         if(data && data.status === 'success'){
           
-  
+
           setUsersRows(CustomersData);
         }
         else{

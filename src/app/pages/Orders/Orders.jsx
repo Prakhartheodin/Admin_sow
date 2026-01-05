@@ -13,6 +13,10 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  MenuItem,
+  Select,
+  FormControl,
+  InputLabel,
 } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import AddIcon from "@mui/icons-material/Add";
@@ -66,8 +70,8 @@ function CustomTabPanel(props) {
       {...other}
     >
       {value === index && (
-        <Box sx={{ p: 3 }}>
-          <Typography>{children}</Typography>
+        <Box sx={{ p: 0 }}>
+          {children}
         </Box>
       )}
     </div>
@@ -107,26 +111,200 @@ export const Orders = () => {
   const [open1, setOpen1] = useState(false);
   const handleOpen = () => setOpen(true);
   const handleClose = () => setOpen(false);
+  
+  // Filter states
+  const [filters, setFilters] = useState({
+    status: 'all', // 'all', 'New', 'Pending', 'Rejected', 'Completed', 'Cancelled'
+    category: 'all', // 'all' or specific category name
+    subCategory: 'all', // 'all' or specific subCategory name
+    sortBy: 'date-desc', // 'date-desc', 'date-asc', 'amount-desc', 'amount-asc', 'orderNo-asc', 'orderNo-desc'
+  });
+
   const handleChange = (event, newValue) => {
     setValue(newValue);
   };
   const handleChangetabs = (event, newValue) => {
     setValue(newValue);
+    // Reset filters when switching tabs
+    setSearchInput("");
+    setFilters({
+      status: 'all',
+      category: 'all',
+      subCategory: 'all',
+      sortBy: 'date-desc',
+    });
   };
 
-  const handleSearch = () => {
-    // const filteredData = rows.filter((row) =>
-    //   Object.values(row)
-    //     .filter((value) => typeof value === 'string') // Filter only string values
-    //     .some((value) =>
-    //       value.toLowerCase().includes(searchInput.toLowerCase())
-    //     )
-    // );
-    // setFilterRows(filteredData);
+  // Get unique categories from all orders (from items array)
+  const getAllCategories = () => {
+    const categorySet = new Set();
+    orders.forEach((order) => {
+      if (order.items && Array.isArray(order.items)) {
+        order.items.forEach((item) => {
+          if (item.category) {
+            categorySet.add(item.category);
+          }
+        });
+      }
+    });
+    return Array.from(categorySet).sort();
   };
+
+  // Get unique subcategories from all orders (from items array)
+  const getAllSubCategories = () => {
+    const subCategorySet = new Set();
+    orders.forEach((order) => {
+      if (order.items && Array.isArray(order.items)) {
+        order.items.forEach((item) => {
+          if (item.subCategory) {
+            subCategorySet.add(item.subCategory);
+          }
+        });
+      }
+    });
+    return Array.from(subCategorySet).sort();
+  };
+
+  // Filter function
+  const applyFilters = (data) => {
+    if (!data || data.length === 0) return [];
+
+    let filtered = [...data];
+
+    // Filter by tab (Incoming Orders vs Assigned)
+    if (value === 1) {
+      // Assigned tab - show orders that are assigned to a B2B user (orderTo exists)
+      filtered = filtered.filter((order) => {
+        return order.orderTo;
+      });
+    } else {
+      // Incoming Orders tab - show orders that are NOT assigned yet (orderTo is null/undefined)
+      filtered = filtered.filter((order) => {
+        return !order.orderTo;
+      });
+    }
+
+    // Search filter
+    if (searchInput.trim()) {
+      const searchLower = searchInput.toLowerCase().trim();
+      filtered = filtered.filter((order) => {
+        const orderNo = order.orderNo ? String(order.orderNo).toLowerCase() : '';
+        let orderByName = '';
+        if (order.orderBy) {
+          if (typeof order.orderBy === 'object') {
+            const firstName = order.orderBy.firstName || '';
+            const lastName = order.orderBy.lastName || '';
+            orderByName = `${firstName} ${lastName}`.trim().toLowerCase();
+          }
+        }
+        let orderToName = '';
+        if (order.orderTo) {
+          if (typeof order.orderTo === 'object' && order.orderTo.name) {
+            orderToName = String(order.orderTo.name).toLowerCase();
+          }
+        }
+        const categories = order.items && Array.isArray(order.items)
+          ? order.items.map(item => (item.category || '').toLowerCase()).join(' ')
+          : '';
+        const subCategories = order.items && Array.isArray(order.items)
+          ? order.items.map(item => (item.subCategory || '').toLowerCase()).join(' ')
+          : '';
+        const totalPrice = order.items && Array.isArray(order.items)
+          ? order.items.reduce((sum, item) => sum + (item.totalPrice || 0), 0)
+          : 0;
+        const location = order.location && typeof order.location === 'object' && order.location.googleAddress
+          ? order.location.googleAddress.toLowerCase()
+          : '';
+        
+        return (
+          orderNo.includes(searchLower) ||
+          orderByName.includes(searchLower) ||
+          orderToName.includes(searchLower) ||
+          categories.includes(searchLower) ||
+          subCategories.includes(searchLower) ||
+          String(totalPrice).includes(searchLower) ||
+          location.includes(searchLower)
+        );
+      });
+    }
+
+    // Status filter
+    if (filters.status !== 'all') {
+      filtered = filtered.filter((order) => {
+        return order.orderStatus === filters.status;
+      });
+    }
+
+    // Category filter (from items array)
+    if (filters.category !== 'all') {
+      filtered = filtered.filter((order) => {
+        if (order.items && Array.isArray(order.items)) {
+          return order.items.some((item) => item.category === filters.category);
+        }
+        return false;
+      });
+    }
+
+    // SubCategory filter (from items array)
+    if (filters.subCategory !== 'all') {
+      filtered = filtered.filter((order) => {
+        if (order.items && Array.isArray(order.items)) {
+          return order.items.some((item) => item.subCategory === filters.subCategory);
+        }
+        return false;
+      });
+    }
+
+    // Sort
+    filtered.sort((a, b) => {
+      switch (filters.sortBy) {
+        case 'date-desc':
+          return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+        case 'date-asc':
+          return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+        case 'amount-desc':
+          const amountB = b.items && Array.isArray(b.items)
+            ? b.items.reduce((sum, item) => sum + (item.totalPrice || 0), 0)
+            : 0;
+          const amountA = a.items && Array.isArray(a.items)
+            ? a.items.reduce((sum, item) => sum + (item.totalPrice || 0), 0)
+            : 0;
+          return amountB - amountA;
+        case 'amount-asc':
+          const amountB2 = b.items && Array.isArray(b.items)
+            ? b.items.reduce((sum, item) => sum + (item.totalPrice || 0), 0)
+            : 0;
+          const amountA2 = a.items && Array.isArray(a.items)
+            ? a.items.reduce((sum, item) => sum + (item.totalPrice || 0), 0)
+            : 0;
+          return amountA2 - amountB2;
+        case 'orderNo-asc':
+          return (a.orderNo || '').localeCompare(b.orderNo || '');
+        case 'orderNo-desc':
+          return (b.orderNo || '').localeCompare(a.orderNo || '');
+        default:
+          return 0;
+      }
+    });
+
+    return filtered;
+  };
+
+  const handleFilterChange = (filterName, value) => {
+    setFilters((prev) => ({
+      ...prev,
+      [filterName]: value,
+    }));
+  };
+
   const handleResetFilter = () => {
     setSearchInput("");
-    // setFilterRows(rows);
+    setFilters({
+      status: 'all',
+      category: 'all',
+      subCategory: 'all',
+      sortBy: 'date-desc',
+    });
   };
 
   const createOrder = async (from, to, details, totalAmount, status) => {
@@ -224,7 +402,7 @@ export const Orders = () => {
 
   useEffect(() => {
     fetchOrders();
-  }, []);
+  }, [update]);
 
   const columns = [
     { name: 'Order No' },
@@ -240,38 +418,57 @@ export const Orders = () => {
     { name: 'Delete' },
   ];
 
-  const rows = orders.map((order) => {
+  // Apply filters to the data
+  const filteredOrders = applyFilters(orders);
+
+  const rows = filteredOrders.map((order) => {
     // Calculate total amount from items
-    const totalAmount = order.items.reduce((sum, item) => sum + item.totalPrice, 0);
+    const totalAmount = order.items && Array.isArray(order.items)
+      ? order.items.reduce((sum, item) => sum + (item.totalPrice || 0), 0)
+      : 0;
     
     // Get categories from items
-    const categories = order.items.map(item => item.category).join(', ');
+    const categories = order.items && Array.isArray(order.items)
+      ? order.items.map(item => item.category).filter(Boolean).join(', ')
+      : 'N/A';
     
     // Get order from name
-    const orderFrom = order.orderBy ? `${order.orderBy.firstName} ${order.orderBy.lastName}` : 'N/A';
+    const orderFrom = order.orderBy && typeof order.orderBy === 'object'
+      ? `${order.orderBy.firstName || ''} ${order.orderBy.lastName || ''}`.trim() || 'N/A'
+      : 'N/A';
     
     // Get order to name
-    const orderTo = order.orderTo ? order.orderTo.name : 'N/A';
+    const orderTo = order.orderTo && typeof order.orderTo === 'object' && order.orderTo.name
+      ? order.orderTo.name
+      : 'N/A';
     
     // Get location
-    const location = order.location ? order.location.googleAddress : 'N/A';
+    const location = order.location && typeof order.location === 'object' && order.location.googleAddress
+      ? order.location.googleAddress
+      : 'N/A';
 
     return {
-      'Order No': order.orderNo,
+      'Order No': order.orderNo || 'N/A',
       'Order From': orderFrom,
       'Order To': orderTo,
       'Category': categories,
       'Total Amount': totalAmount,
       'Status': order.orderStatus === 'Pending' ? (
-        <Button color='warning' variant="contained">Pending</Button>
+        <Button color='warning' variant="contained" size="small">Pending</Button>
+      ) : order.orderStatus === 'Completed' ? (
+        <Button color='success' variant="contained" size="small">Completed</Button>
+      ) : order.orderStatus === 'Rejected' ? (
+        <Button color='error' variant="contained" size="small">Rejected</Button>
+      ) : order.orderStatus === 'Cancelled' ? (
+        <Button color='error' variant="contained" size="small">Cancelled</Button>
       ) : (
-        <Button color='success' variant="contained">New</Button>
+        <Button color='info' variant="contained" size="small">New</Button>
       ),
-      'Order Date': new Date(order.createdAt).toLocaleDateString(),
+      'Order Date': order.createdAt ? new Date(order.createdAt).toLocaleDateString() : 'N/A',
       'Location': location,
-      'View': <RemoveRedEyeIcon onClick={() => handleViewClick(order._id)} />,
-      'Update': <BorderColorIcon onClick={() => handleUpdateOrder(order._id)} />,
-      'Delete': <DeleteIcon onClick={() => handleDeleteClick(order._id)}/>,
+      'View': <RemoveRedEyeIcon style={{ cursor: 'pointer' }} onClick={() => handleViewClick(order._id)} />,
+      'Update': <BorderColorIcon style={{ cursor: 'pointer' }} onClick={() => handleUpdateOrder(order._id)} />,
+      'Delete': <DeleteIcon style={{ cursor: 'pointer' }} onClick={() => handleDeleteClick(order._id)}/>,
     };
   });
 
@@ -327,7 +524,7 @@ export const Orders = () => {
                   indicatorColor="primary"
                 >
                   <Tab
-                    label="Incoming Orders"
+                    label="INCOMING ORDERS"
                     {...a11yProps(0)}
                     style={{
                       fontSize: "16px",
@@ -339,7 +536,7 @@ export const Orders = () => {
                     }}
                   />
                   <Tab
-                    label="Assigned"
+                    label="ASSIGNED"
                     {...a11yProps(1)}
                     style={{
                       fontSize: "16px",
@@ -354,16 +551,19 @@ export const Orders = () => {
               </ThemeProvider>
             </Box>
 
+            {/* Filters Section - Always Visible */}
             <Box
               sx={{
                 display: "flex",
                 marginTop: "20px",
                 justifyContent: "left",
                 alignItems: "center",
+                flexWrap: "wrap",
+                gap: 1,
+                width: "100%",
+                minHeight: "60px",
               }}
             >
-              {/* <TextField fullWidth label="Search" /> */}
-
               <TextField
                 label="Search"
                 id="outlined-start-adornment"
@@ -378,18 +578,89 @@ export const Orders = () => {
                 }}
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search by order no, name, category, location..."
               />
 
+              {/* Status Filter */}
+              <FormControl size="small" sx={{ m: 1, minWidth: 150 }}>
+                <InputLabel id="status-label">Status</InputLabel>
+                <Select
+                  labelId="status-label"
+                  value={filters.status}
+                  onChange={(e) => handleFilterChange('status', e.target.value)}
+                  label="Status"
+                >
+                  <MenuItem value="all">All Status</MenuItem>
+                  <MenuItem value="New">New</MenuItem>
+                  <MenuItem value="Pending">Pending</MenuItem>
+                  <MenuItem value="Rejected">Rejected</MenuItem>
+                  <MenuItem value="Completed">Completed</MenuItem>
+                  <MenuItem value="Cancelled">Cancelled</MenuItem>
+                </Select>
+              </FormControl>
+
+              {/* Category Filter */}
+              <FormControl size="small" sx={{ m: 1, minWidth: 150 }}>
+                <InputLabel id="category-label">Category</InputLabel>
+                <Select
+                  labelId="category-label"
+                  value={filters.category}
+                  onChange={(e) => handleFilterChange('category', e.target.value)}
+                  label="Category"
+                >
+                  <MenuItem value="all">All Categories</MenuItem>
+                  {getAllCategories().map((category) => (
+                    <MenuItem key={category} value={category}>
+                      {category}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+
+              {/* SubCategory Filter */}
+              <FormControl size="small" sx={{ m: 1, minWidth: 150 }}>
+                <InputLabel id="subcategory-label">SubCategory</InputLabel>
+                <Select
+                  labelId="subcategory-label"
+                  value={filters.subCategory}
+                  onChange={(e) => handleFilterChange('subCategory', e.target.value)}
+                  label="SubCategory"
+                >
+                  <MenuItem value="all">All SubCategories</MenuItem>
+                  {getAllSubCategories().map((subCategory) => (
+                    <MenuItem key={subCategory} value={subCategory}>
+                      {subCategory}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+
+              {/* Sort Filter */}
+              <FormControl size="small" sx={{ m: 1, minWidth: 150 }}>
+                <InputLabel id="sortby-label">Sort By</InputLabel>
+                <Select
+                  labelId="sortby-label"
+                  value={filters.sortBy}
+                  onChange={(e) => handleFilterChange('sortBy', e.target.value)}
+                  label="Sort By"
+                >
+                  <MenuItem value="date-desc">Newest First</MenuItem>
+                  <MenuItem value="date-asc">Oldest First</MenuItem>
+                  <MenuItem value="amount-desc">Amount (High to Low)</MenuItem>
+                  <MenuItem value="amount-asc">Amount (Low to High)</MenuItem>
+                  <MenuItem value="orderNo-asc">Order No (A-Z)</MenuItem>
+                  <MenuItem value="orderNo-desc">Order No (Z-A)</MenuItem>
+                </Select>
+              </FormControl>
+
+              {/* Reset Filter Button */}
               <Button
-                variant="contained"
-                style={{
-                  marginLeft: "20px",
-                  background: "black",
-                  height: "33px",
-                }}
-                startIcon={<FilterListIcon />}
+                variant="outlined"
+                size="small"
+                onClick={handleResetFilter}
+                sx={{ m: 1, height: "40px" }}
               >
-                A-Z
+                Reset Filters
               </Button>
             </Box>
           </Box>
@@ -403,30 +674,11 @@ export const Orders = () => {
             }}
           >
             <CustomTabPanel value={value} index={0}>
-              {/* <Grid container spacing={2}>
-                {orders &&
-                  orders.map((el, index) => {
-                    return (
-                      <Grid item xs={12} sm={6} md={6} lg={3} key={index}>
-                        <OrdersCard
-                          Fun={handleOpen}
-                          name={"Ankit Dixit"}
-                          value={"45,000"}
-                          phone={"9251466357"}
-                          address={
-                            "Plot Number 116, Lane Number 4, Rathore Nagar, Vaishali Nagar, 302039"
-                          }
-                          Data={el}
-                        />
-                      </Grid>
-                    );
-                  })}
-              </Grid> */}
-              <GenralTabel rows={rows} column={columns} />
+              <GenralTabel rows={rows} column={columns} itemName="orders" />
             </CustomTabPanel>
 
             <CustomTabPanel value={value} index={1}>
-              Item Two
+              <GenralTabel rows={rows} column={columns} itemName="orders" />
             </CustomTabPanel>
           </Box>
         </CardContent>

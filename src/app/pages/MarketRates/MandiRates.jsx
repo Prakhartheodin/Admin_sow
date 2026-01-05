@@ -6,12 +6,14 @@ import {
   DialogContentText,
   DialogTitle,
   Checkbox, ListItemText,
+  InputAdornment,
 } from '@mui/material';
 import React, { useEffect, useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import BorderColor from '@mui/icons-material/BorderColor';
 import DeleteIcon from '@mui/icons-material/Delete';
+import SearchIcon from '@mui/icons-material/Search';
 import axios from 'axios';
 import { Base_url } from '../../Config/BaseUrl';
 import { GenralTabel } from '../../TabelComponents/GenralTable';
@@ -36,7 +38,16 @@ export const MandiRates = () => {
 
   const [states, setStates] = useState([]);
   const [cities, setCities] = useState([]);
-  const [apiData, setApiData] = useState([]); 
+  const [apiData, setApiData] = useState([]);
+  
+  // Filter states
+  const [searchInput, setSearchInput] = useState("");
+  const [filters, setFilters] = useState({
+    state: 'all', // 'all' or specific state name
+    city: 'all', // 'all' or specific city name
+    category: 'all', // 'all' or specific category name
+    sortBy: 'name-asc', // 'name-asc', 'name-desc', 'city-asc', 'city-desc', 'state-asc', 'state-desc', 'date-desc', 'date-asc'
+  }); 
 
   useEffect(() => {
     const fetchData = async () => {
@@ -266,6 +277,147 @@ export const MandiRates = () => {
     getMandi();
   }, [update]);
 
+  // Get unique states from all mandis
+  const getAllStates = () => {
+    const stateSet = new Set();
+    Data.forEach((mandi) => {
+      if (mandi.state) {
+        stateSet.add(mandi.state);
+      }
+    });
+    return Array.from(stateSet).sort();
+  };
+
+  // Get unique cities from all mandis (filtered by selected state if applicable)
+  const getAllCities = () => {
+    const citySet = new Set();
+    Data.forEach((mandi) => {
+      if (mandi.city) {
+        // If state filter is set, only include cities from that state
+        if (filters.state === 'all' || mandi.state === filters.state) {
+          citySet.add(mandi.city);
+        }
+      }
+    });
+    return Array.from(citySet).sort();
+  };
+
+  // Get unique categories from all mandis
+  const getAllCategoriesFromMandis = () => {
+    const categorySet = new Set();
+    Data.forEach((mandi) => {
+      if (mandi.categories && Array.isArray(mandi.categories)) {
+        mandi.categories.forEach((category) => {
+          if (category) {
+            categorySet.add(category);
+          }
+        });
+      }
+    });
+    return Array.from(categorySet).sort();
+  };
+
+  // Filter function
+  const applyFilters = (data) => {
+    if (!data || data.length === 0) return [];
+
+    let filtered = [...data];
+
+    // Search filter
+    if (searchInput.trim()) {
+      const searchLower = searchInput.toLowerCase().trim();
+      filtered = filtered.filter((mandi) => {
+        const mandiname = (mandi.mandiname || '').toLowerCase();
+        const city = (mandi.city || '').toLowerCase();
+        const state = (mandi.state || '').toLowerCase();
+        const categories = mandi.categories && Array.isArray(mandi.categories)
+          ? mandi.categories.join(' ').toLowerCase()
+          : '';
+        
+        return (
+          mandiname.includes(searchLower) ||
+          city.includes(searchLower) ||
+          state.includes(searchLower) ||
+          categories.includes(searchLower)
+        );
+      });
+    }
+
+    // State filter
+    if (filters.state !== 'all') {
+      filtered = filtered.filter((mandi) => {
+        return mandi.state === filters.state;
+      });
+    }
+
+    // City filter
+    if (filters.city !== 'all') {
+      filtered = filtered.filter((mandi) => {
+        return mandi.city === filters.city;
+      });
+    }
+
+    // Category filter
+    if (filters.category !== 'all') {
+      filtered = filtered.filter((mandi) => {
+        if (mandi.categories && Array.isArray(mandi.categories)) {
+          return mandi.categories.includes(filters.category);
+        }
+        return false;
+      });
+    }
+
+    // Sort
+    filtered.sort((a, b) => {
+      switch (filters.sortBy) {
+        case 'name-asc':
+          return (a.mandiname || '').localeCompare(b.mandiname || '');
+        case 'name-desc':
+          return (b.mandiname || '').localeCompare(a.mandiname || '');
+        case 'city-asc':
+          return (a.city || '').localeCompare(b.city || '');
+        case 'city-desc':
+          return (b.city || '').localeCompare(a.city || '');
+        case 'state-asc':
+          return (a.state || '').localeCompare(b.state || '');
+        case 'state-desc':
+          return (b.state || '').localeCompare(a.state || '');
+        case 'date-desc':
+          return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+        case 'date-asc':
+          return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+        default:
+          return 0;
+      }
+    });
+
+    return filtered;
+  };
+
+  const handleFilterChange = (filterName, value) => {
+    setFilters((prev) => {
+      const newFilters = {
+        ...prev,
+        [filterName]: value,
+      };
+      // Reset city filter when state changes
+      if (filterName === 'state' && value !== prev.state) {
+        newFilters.city = 'all';
+      }
+      return newFilters;
+    });
+  };
+
+  const handleResetFilter = () => {
+    setSearchInput("");
+    setFilters({
+      state: 'all',
+      city: 'all',
+      category: 'all',
+      sortBy: 'name-asc',
+    });
+  };
+
   const style = {
     position: 'absolute',
     top: '50%',
@@ -287,14 +439,17 @@ export const MandiRates = () => {
     { name: 'Update' }
   ];
 
-  const rows = Data.map((el) => {
+  // Apply filters to the data
+  const filteredMandis = applyFilters(Data);
+
+  const rows = filteredMandis.map((el) => {
     return {
-      title: el.mandiname || 'N/A',
-      category: el.categories.length > 0 ? el.categories.join(', ') : 'N/A',
-      city: el.city || 'N/A',
-      state: el.state || 'N/A',
-      delete: <DeleteIcon onClick={() => handleDeleteClick(el._id)} />,
-      update: <BorderColor onClick={() => handleEditClick(el._id)} />
+      "Mandi Name": el.mandiname || 'N/A',
+      Category: el.categories && el.categories.length > 0 ? el.categories.join(', ') : 'N/A',
+      City: el.city || 'N/A',
+      State: el.state || 'N/A',
+      Delete: <DeleteIcon style={{ cursor: 'pointer' }} onClick={() => handleDeleteClick(el._id)} />,
+      Update: <BorderColor style={{ cursor: 'pointer' }} onClick={() => handleEditClick(el._id)} />
     };
   });
 
@@ -305,17 +460,157 @@ export const MandiRates = () => {
       <Card sx={{ minHeight: "100vh" }}>
         <CardContent>
           <Box>
-            <Box style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <Typography style={{ fontSize: "40px", fontWeight: 600, fontFamily: "sans-serif" }}>
+            <Box sx={{
+              display: "flex",
+              flexDirection: { xs: "column", sm: "row" },
+              justifyContent: "space-between",
+              alignItems: { xs: "flex-start", sm: "center" },
+              gap: { xs: 2, sm: 0 }
+            }}>
+              <Typography sx={{
+                fontSize: { xs: "28px", sm: "32px", md: "40px" },
+                fontWeight: 600,
+                fontFamily: "sans-serif"
+              }}>
                 Mandi 
               </Typography>
-              <Button variant="contained" style={{ marginLeft: "20px", background: "#FF8604" }} startIcon={<AddIcon />} onClick={handleAddClick}>
+              <Button 
+                variant="contained" 
+                sx={{ 
+                  marginLeft: { xs: 0, sm: "20px" },
+                  background: "#FF8604",
+                  width: { xs: "100%", sm: "auto" }
+                }} 
+                startIcon={<AddIcon />} 
+                onClick={handleAddClick}
+              >
                 Add Mandi
               </Button>
             </Box>
           </Box>
           <Box sx={{ borderBottom: 1, borderColor: 'divider', marginTop: "20px" }} />
-          <GenralTabel column={columns} rows={rows} />
+          
+          {/* Filters Section */}
+          <Box
+            sx={{
+              display: "flex",
+              marginTop: "20px",
+              justifyContent: { xs: "center", sm: "left" },
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 1,
+              width: "100%",
+              minHeight: "60px",
+            }}
+          >
+            <TextField
+              label="Search"
+              id="outlined-start-adornment"
+              size="small"
+              sx={{ m: { xs: 0.5, sm: 1 }, width: { xs: "100%", sm: "250px" } }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon />
+                  </InputAdornment>
+                ),
+              }}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search by mandi name, city, state, category..."
+            />
+
+            {/* State Filter */}
+            <FormControl size="small" sx={{ m: { xs: 0.5, sm: 1 }, minWidth: { xs: '100%', sm: 150 }, width: { xs: '100%', sm: 'auto' } }}>
+              <InputLabel id="state-filter-label">State</InputLabel>
+              <Select
+                labelId="state-filter-label"
+                value={filters.state}
+                onChange={(e) => handleFilterChange('state', e.target.value)}
+                label="State"
+              >
+                <MenuItem value="all">All States</MenuItem>
+                {getAllStates().map((state) => (
+                  <MenuItem key={state} value={state}>
+                    {state}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            {/* City Filter */}
+            <FormControl size="small" sx={{ m: { xs: 0.5, sm: 1 }, minWidth: { xs: '100%', sm: 150 }, width: { xs: '100%', sm: 'auto' } }}>
+              <InputLabel id="city-filter-label">City</InputLabel>
+              <Select
+                labelId="city-filter-label"
+                value={filters.city}
+                onChange={(e) => handleFilterChange('city', e.target.value)}
+                label="City"
+                disabled={filters.state === 'all'}
+              >
+                <MenuItem value="all">All Cities</MenuItem>
+                {getAllCities().map((city) => (
+                  <MenuItem key={city} value={city}>
+                    {city}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            {/* Category Filter */}
+            <FormControl size="small" sx={{ m: { xs: 0.5, sm: 1 }, minWidth: { xs: '100%', sm: 150 }, width: { xs: '100%', sm: 'auto' } }}>
+              <InputLabel id="category-filter-label">Category</InputLabel>
+              <Select
+                labelId="category-filter-label"
+                value={filters.category}
+                onChange={(e) => handleFilterChange('category', e.target.value)}
+                label="Category"
+              >
+                <MenuItem value="all">All Categories</MenuItem>
+                {getAllCategoriesFromMandis().map((category) => (
+                  <MenuItem key={category} value={category}>
+                    {category}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            {/* Sort Filter */}
+            <FormControl size="small" sx={{ m: { xs: 0.5, sm: 1 }, minWidth: { xs: '100%', sm: 180 }, width: { xs: '100%', sm: 'auto' } }}>
+              <InputLabel id="sortby-filter-label">Sort By</InputLabel>
+              <Select
+                labelId="sortby-filter-label"
+                value={filters.sortBy}
+                onChange={(e) => handleFilterChange('sortBy', e.target.value)}
+                label="Sort By"
+              >
+                <MenuItem value="name-asc">Mandi Name (A-Z)</MenuItem>
+                <MenuItem value="name-desc">Mandi Name (Z-A)</MenuItem>
+                <MenuItem value="city-asc">City (A-Z)</MenuItem>
+                <MenuItem value="city-desc">City (Z-A)</MenuItem>
+                <MenuItem value="state-asc">State (A-Z)</MenuItem>
+                <MenuItem value="state-desc">State (Z-A)</MenuItem>
+                <MenuItem value="date-desc">Newest First</MenuItem>
+                <MenuItem value="date-asc">Oldest First</MenuItem>
+              </Select>
+            </FormControl>
+
+            {/* Reset Filter Button */}
+            <Button
+              variant="outlined"
+              size="small"
+              onClick={handleResetFilter}
+              sx={{ 
+                m: { xs: 0.5, sm: 1 }, 
+                height: "40px",
+                width: { xs: '100%', sm: 'auto' }
+              }}
+            >
+              Reset Filters
+            </Button>
+          </Box>
+
+          <GenralTabel column={columns} rows={rows} itemName="mandis" />
         </CardContent>
       </Card>
 

@@ -67,6 +67,8 @@ export const Rates = () => {
   const [searchInput, setSearchInput] = useState("");
   const [CategoriesData, setCategoriesData] = useState([]);
   const [SubCatogryData, setSubCatogryData] = useState({});
+  const [sortOrder, setSortOrder] = useState("a-z"); // 'a-z', 'z-a', 'price-high', 'price-low'
+  
   const handleChange = (event, newValue) => {
     setValue(newValue);
   };
@@ -74,19 +76,75 @@ export const Rates = () => {
     setValue(newValue);
   };
 
-  const handleSearch = () => {
-    // const filteredData = rows.filter((row) =>
-    //   Object.values(row)
-    //     .filter((value) => typeof value === 'string') // Filter only string values
-    //     .some((value) =>
-    //       value.toLowerCase().includes(searchInput.toLowerCase())
-    //     )
-    // );
-    // setFilterRows(filteredData);
+  // Filter and sort subcategories
+  const getFilteredAndSortedData = () => {
+    let allSubCategories = [];
+    
+    // Flatten all subcategories from all categories
+    Object.entries(SubCatogryData).forEach(([category, subCategories]) => {
+      subCategories.forEach((subCat) => {
+        allSubCategories.push({
+          ...subCat,
+          categoryName: category
+        });
+      });
+    });
+
+    // Apply search filter
+    let filtered = allSubCategories;
+    if (searchInput.trim()) {
+      filtered = allSubCategories.filter((item) =>
+        item.name?.toLowerCase().includes(searchInput.toLowerCase().trim())
+      );
+    }
+
+    // Apply sorting
+    let sorted = [...filtered];
+    switch (sortOrder) {
+      case 'a-z':
+        sorted.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+        break;
+      case 'z-a':
+        sorted.sort((a, b) => (b.name || '').localeCompare(a.name || ''));
+        break;
+      case 'price-high':
+        sorted.sort((a, b) => (parseFloat(b.price) || 0) - (parseFloat(a.price) || 0));
+        break;
+      case 'price-low':
+        sorted.sort((a, b) => (parseFloat(a.price) || 0) - (parseFloat(b.price) || 0));
+        break;
+      default:
+        break;
+    }
+
+    return sorted;
   };
+
+  const handleSortChange = () => {
+    const sortOptions = ['a-z', 'z-a', 'price-high', 'price-low'];
+    const currentIndex = sortOptions.indexOf(sortOrder);
+    const nextIndex = (currentIndex + 1) % sortOptions.length;
+    setSortOrder(sortOptions[nextIndex]);
+  };
+
+  const getSortLabel = () => {
+    switch (sortOrder) {
+      case 'a-z':
+        return 'A-Z';
+      case 'z-a':
+        return 'Z-A';
+      case 'price-high':
+        return 'Price ↓';
+      case 'price-low':
+        return 'Price ↑';
+      default:
+        return 'A-Z';
+    }
+  };
+
   const handleResetFilter = () => {
     setSearchInput("");
-    // setFilterRows(rows);
+    setSortOrder("a-z");
   };
   const getCategories = async () => {
     try {
@@ -141,8 +199,8 @@ export const Rates = () => {
             >
               <Box>
                 <Typography
-                  style={{
-                    fontSize: "40px",
+                  sx={{
+                    fontSize: { xs: "28px", sm: "32px", md: "40px" },
                     fontWeight: 600,
                     fontFamily: "sans-serif",
                   }}
@@ -193,8 +251,10 @@ export const Rates = () => {
               sx={{
                 display: "flex",
                 marginTop: "20px",
-                justifyContent: "left",
+                justifyContent: { xs: "center", sm: "left" },
                 alignItems: "center",
+                flexWrap: "wrap",
+                gap: 1
               }}
             >
               {/* <TextField fullWidth label="Search" /> */}
@@ -203,7 +263,7 @@ export const Rates = () => {
                 label="Search"
                 id="outlined-start-adornment"
                 size="small"
-                sx={{ m: 1, width: "250px" }}
+                sx={{ m: { xs: 0.5, sm: 1 }, width: { xs: "100%", sm: "250px" } }}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
@@ -217,15 +277,33 @@ export const Rates = () => {
 
               <Button
                 variant="contained"
-                style={{
-                  marginLeft: "20px",
+                onClick={handleSortChange}
+                sx={{
+                  marginLeft: { xs: 0, sm: "20px" },
                   background: "black",
                   height: "33px",
+                  width: { xs: "100%", sm: "auto" }
                 }}
                 startIcon={<FilterListIcon />}
               >
-                A-Z
+                {getSortLabel()}
               </Button>
+              
+              {searchInput && (
+                <Button
+                  variant="outlined"
+                  onClick={handleResetFilter}
+                  sx={{
+                    marginLeft: { xs: 0, sm: "10px" },
+                    height: "33px",
+                    borderColor: "#d1d5db",
+                    color: "#374151",
+                    width: { xs: "100%", sm: "auto" }
+                  }}
+                >
+                  Reset
+                </Button>
+              )}
             </Box>
           </Box>
 
@@ -238,23 +316,30 @@ export const Rates = () => {
             }}
           >
             <CustomTabPanel value={value} index={0}>
-       
+              {(() => {
+                const filteredAndSorted = getFilteredAndSortedData();
+                
+                if (filteredAndSorted.length === 0) {
+                  return (
+                    <Box sx={{ textAlign: "center", py: 8 }}>
+                      <Typography variant="h6" color="text.secondary">
+                        {searchInput ? "No rates found matching your search" : "No rates available"}
+                      </Typography>
+                    </Box>
+                  );
+                }
 
-       <Grid container spacing={3}>
-        {
-          SubCatogryData && Object.entries(SubCatogryData).map(([category, subCategories]) => (
-            subCategories.map((el, index) => (
-              <Grid item xs={12} sm={6} md={4} lg={3} key={index}>
-                <RatesCard Data={el} />
-              </Grid>
-            ))
-          ))
-        }
-             
-
-            </Grid>
-      
-    </CustomTabPanel>
+                return (
+                  <Grid container spacing={3}>
+                    {filteredAndSorted.map((el, index) => (
+                      <Grid item xs={12} sm={6} md={4} lg={3} key={el._id || el.id || index}>
+                        <RatesCard Data={el} />
+                      </Grid>
+                    ))}
+                  </Grid>
+                );
+              })()}
+            </CustomTabPanel>
 
             {/* <CustomTabPanel value={value} index={1}>
         Item Two

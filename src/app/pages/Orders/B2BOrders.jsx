@@ -12,6 +12,10 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  FormControl,
+  Select,
+  MenuItem,
+  InputLabel,
 } from "@mui/material";
 import React, { useEffect, useState } from "react";
 import AddIcon from "@mui/icons-material/Add";
@@ -103,6 +107,14 @@ export const B2BOrders = () => {
   const [value, setValue] = useState(0);
   const [searchInput, setSearchInput] = useState("");
 
+  // Filter states
+  const [filters, setFilters] = useState({
+    status: 'all', // 'all', 'New', 'Pending', 'Rejected', 'Completed', 'Cancelled'
+    category: 'all', // 'all' or specific category name
+    subCategory: 'all', // 'all' or specific subcategory name
+    sortBy: 'date-desc', // 'date-desc', 'date-asc', 'amount-desc', 'amount-asc', 'orderNo-asc', 'orderNo-desc'
+  });
+
   const [open, setOpen] = useState(false);
   const [OrdersData, setOrderData] = useState([]);
   const [deleteId, setDeleteId] = useState(null);
@@ -122,10 +134,142 @@ export const B2BOrders = () => {
     setValue(newValue);
   };
 
-  const handleSearch = () => {};
+  // Get unique categories from all orders
+  const getAllCategories = () => {
+    const categorySet = new Set();
+    OrdersData.forEach((order) => {
+      if (order.category) {
+        categorySet.add(order.category);
+      }
+    });
+    return Array.from(categorySet).sort();
+  };
+
+  // Get unique subcategories from all orders
+  const getAllSubCategories = () => {
+    const subCategorySet = new Set();
+    OrdersData.forEach((order) => {
+      if (order.subCategory) {
+        subCategorySet.add(order.subCategory);
+      }
+    });
+    return Array.from(subCategorySet).sort();
+  };
+
+  // Filter function
+  const applyFilters = (data) => {
+    if (!data || data.length === 0) return [];
+
+    let filtered = [...data];
+
+    // Search filter (orderNo, orderBy name, orderTo name, category, subCategory, weight, totalPrice)
+    if (searchInput.trim()) {
+      const searchLower = searchInput.toLowerCase().trim();
+      filtered = filtered.filter((order) => {
+        // Handle orderNo
+        const orderNo = order.orderNo ? String(order.orderNo).toLowerCase() : '';
+        
+        // Handle orderBy - could be object with name property or just the ID
+        let orderByName = '';
+        if (order.orderBy) {
+          if (typeof order.orderBy === 'object' && order.orderBy.name) {
+            orderByName = String(order.orderBy.name).toLowerCase();
+          } else if (typeof order.orderBy === 'string') {
+            orderByName = String(order.orderBy).toLowerCase();
+          }
+        }
+        
+        // Handle orderTo - could be object with name property or just the ID
+        let orderToName = '';
+        if (order.orderTo) {
+          if (typeof order.orderTo === 'object' && order.orderTo.name) {
+            orderToName = String(order.orderTo.name).toLowerCase();
+          } else if (typeof order.orderTo === 'string') {
+            orderToName = String(order.orderTo).toLowerCase();
+          }
+        }
+        
+        // Handle category and subCategory
+        const category = order.category ? String(order.category).toLowerCase() : '';
+        const subCategory = order.subCategory ? String(order.subCategory).toLowerCase() : '';
+        
+        // Handle weight (quantity)
+        const weight = order.weight ? String(order.weight).toLowerCase() : '';
+        
+        // Handle totalPrice (amount)
+        const totalPrice = order.totalPrice ? String(order.totalPrice).toLowerCase() : '';
+        
+        return (
+          orderNo.includes(searchLower) ||
+          orderByName.includes(searchLower) ||
+          orderToName.includes(searchLower) ||
+          category.includes(searchLower) ||
+          subCategory.includes(searchLower) ||
+          weight.includes(searchLower) ||
+          totalPrice.includes(searchLower)
+        );
+      });
+    }
+
+    // Status filter
+    if (filters.status !== 'all') {
+      filtered = filtered.filter((order) => {
+        return order.orderStatus === filters.status;
+      });
+    }
+
+    // Category filter
+    if (filters.category !== 'all') {
+      filtered = filtered.filter((order) => {
+        return order.category === filters.category;
+      });
+    }
+
+    // SubCategory filter
+    if (filters.subCategory !== 'all') {
+      filtered = filtered.filter((order) => {
+        return order.subCategory === filters.subCategory;
+      });
+    }
+
+    // Sort
+    filtered.sort((a, b) => {
+      switch (filters.sortBy) {
+        case 'date-desc':
+          return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+        case 'date-asc':
+          return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+        case 'amount-desc':
+          return (b.totalPrice || 0) - (a.totalPrice || 0);
+        case 'amount-asc':
+          return (a.totalPrice || 0) - (b.totalPrice || 0);
+        case 'orderNo-asc':
+          return (a.orderNo || '').localeCompare(b.orderNo || '');
+        case 'orderNo-desc':
+          return (b.orderNo || '').localeCompare(a.orderNo || '');
+        default:
+          return 0;
+      }
+    });
+
+    return filtered;
+  };
+
+  const handleFilterChange = (filterName, value) => {
+    setFilters((prev) => ({
+      ...prev,
+      [filterName]: value,
+    }));
+  };
+
   const handleResetFilter = () => {
     setSearchInput("");
-    // setFilterRows(rows);
+    setFilters({
+      status: 'all',
+      category: 'all',
+      subCategory: 'all',
+      sortBy: 'date-desc',
+    });
   };
 
   const createOrder = async (from, to, details, totalAmount, status) => {
@@ -147,11 +291,18 @@ export const B2BOrders = () => {
   const getOrders = async () => {
     try {
       const response = await axios.get(`${Base_url}b2bOrder`);
-      console.log("data",response.data);
+      console.log("B2B Orders data:", response.data);
+      // Log first order structure for debugging
+      if (response.data && response.data.length > 0) {
+        console.log("First order structure:", response.data[0]);
+        console.log("First order orderBy:", response.data[0].orderBy);
+        console.log("First order orderTo:", response.data[0].orderTo);
+      }
       setOrderData(response.data);
       return response.data;
     } catch (error) {
-      throw error.response.data;
+      console.error("Error fetching orders:", error);
+      throw error.response?.data || error;
     }
   };
 
@@ -185,8 +336,8 @@ export const B2BOrders = () => {
   const deleteOrder = async (id) => {
     try {
       const response = await axios.delete(`${Base_url}b2bOrder/${id}`);
-      return response.data;
       setupdate((prev) => prev + 1);
+      return response.data;
     } catch (error) {
       throw error.response.data;
     }
@@ -228,7 +379,7 @@ export const B2BOrders = () => {
 
   useEffect(() => {
     getOrders();
-  }, []);
+  }, [update]);
 
   
 
@@ -245,7 +396,10 @@ export const B2BOrders = () => {
     { name: 'Delete' },
   ];
 
-  const rows = OrdersData.map((el, index) => {
+  // Apply filters to orders
+  const filteredOrdersData = applyFilters(OrdersData);
+
+  const rows = filteredOrdersData.map((el, index) => {
     return {
       'Order From': el.orderBy ? el.orderBy.name : 'Default Name',
       'Order To': el.orderTo && el.orderTo.name ? el.orderTo.name : 'Unknown',
@@ -269,16 +423,18 @@ export const B2BOrders = () => {
         <CardContent>
           <Box>
             <Box
-              style={{
+              sx={{
                 display: "flex",
+                flexDirection: { xs: "column", sm: "row" },
                 justifyContent: "space-between",
-                alignItems: "center",
+                alignItems: { xs: "flex-start", sm: "center" },
+                gap: { xs: 2, sm: 0 }
               }}
             >
               <Box>
                 <Typography
-                  style={{
-                    fontSize: "40px",
+                  sx={{
+                    fontSize: { xs: "28px", sm: "32px", md: "40px" },
                     fontWeight: 600,
                     fontFamily: "sans-serif",
                   }}
@@ -287,10 +443,14 @@ export const B2BOrders = () => {
                 </Typography>
               </Box>
 
-              <Box>
+              <Box sx={{ width: { xs: "100%", sm: "auto" } }}>
                 <Button
                   variant="contained"
-                  style={{ marginLeft: "20px", background: "#FF8604" }}
+                  sx={{ 
+                    marginLeft: { xs: 0, sm: "20px" },
+                    background: "#FF8604",
+                    width: { xs: "100%", sm: "auto" }
+                  }}
                   startIcon={<AddIcon />}
                   onClick={handelOrderClick}
                 >
@@ -357,17 +517,18 @@ export const B2BOrders = () => {
               sx={{
                 display: "flex",
                 marginTop: "20px",
-                justifyContent: "left",
+                justifyContent: { xs: "center", sm: "left" },
                 alignItems: "center",
+                flexWrap: "wrap",
+                gap: "10px",
               }}
             >
-              {/* <TextField fullWidth label="Search" /> */}
-
+              {/* Search Input */}
               <TextField
-                label="Search"
+                label="Search (Order No, From, To, Category, Quantity, Amount)"
                 id="outlined-start-adornment"
                 size="small"
-                sx={{ m: 1, width: "250px" }}
+                sx={{ m: { xs: 0.5, sm: 1 }, width: { xs: "100%", sm: "350px" } }}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
@@ -379,16 +540,85 @@ export const B2BOrders = () => {
                 onChange={(e) => setSearchInput(e.target.value)}
               />
 
+              {/* Status Filter */}
+              <FormControl size="small" sx={{ m: 1, minWidth: 150 }}>
+                <InputLabel>Status</InputLabel>
+                <Select
+                  value={filters.status}
+                  onChange={(e) => handleFilterChange('status', e.target.value)}
+                  label="Status"
+                >
+                  <MenuItem value="all">All Status</MenuItem>
+                  <MenuItem value="New">New</MenuItem>
+                  <MenuItem value="Pending">Pending</MenuItem>
+                  <MenuItem value="Completed">Completed</MenuItem>
+                  <MenuItem value="Rejected">Rejected</MenuItem>
+                  <MenuItem value="Cancelled">Cancelled</MenuItem>
+                </Select>
+              </FormControl>
+
+              {/* Category Filter */}
+              <FormControl size="small" sx={{ m: 1, minWidth: 150 }}>
+                <InputLabel>Category</InputLabel>
+                <Select
+                  value={filters.category}
+                  onChange={(e) => handleFilterChange('category', e.target.value)}
+                  label="Category"
+                >
+                  <MenuItem value="all">All Categories</MenuItem>
+                  {getAllCategories().map((category) => (
+                    <MenuItem key={category} value={category}>
+                      {category}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+
+              {/* SubCategory Filter */}
+              <FormControl size="small" sx={{ m: 1, minWidth: 150 }}>
+                <InputLabel>SubCategory</InputLabel>
+                <Select
+                  value={filters.subCategory}
+                  onChange={(e) => handleFilterChange('subCategory', e.target.value)}
+                  label="SubCategory"
+                >
+                  <MenuItem value="all">All SubCategories</MenuItem>
+                  {getAllSubCategories().map((subCategory) => (
+                    <MenuItem key={subCategory} value={subCategory}>
+                      {subCategory}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+
+              {/* Sort Filter */}
+              <FormControl size="small" sx={{ m: 1, minWidth: 180 }}>
+                <InputLabel>Sort By</InputLabel>
+                <Select
+                  value={filters.sortBy}
+                  onChange={(e) => handleFilterChange('sortBy', e.target.value)}
+                  label="Sort By"
+                >
+                  <MenuItem value="date-desc">Newest First</MenuItem>
+                  <MenuItem value="date-asc">Oldest First</MenuItem>
+                  <MenuItem value="amount-desc">Amount (High to Low)</MenuItem>
+                  <MenuItem value="amount-asc">Amount (Low to High)</MenuItem>
+                  <MenuItem value="orderNo-asc">Order No (A-Z)</MenuItem>
+                  <MenuItem value="orderNo-desc">Order No (Z-A)</MenuItem>
+                </Select>
+              </FormControl>
+
+              {/* Reset Filter Button */}
               <Button
-                variant="contained"
+                variant="outlined"
+                onClick={handleResetFilter}
                 style={{
-                  marginLeft: "20px",
-                  background: "black",
-                  height: "33px",
+                  marginLeft: "10px",
+                  height: "40px",
                 }}
                 startIcon={<FilterListIcon />}
               >
-                A-Z
+                Reset
               </Button>
             </Box>
           </Box>
@@ -448,7 +678,118 @@ export const B2BOrders = () => {
             </CustomTabPanel>
 
             <CustomTabPanel value={value} index={1}>
-              Item Two
+              {/* Show only completed orders with filters applied */}
+              {(() => {
+                // Apply filters but force status to Completed for this tab
+                const completedFilters = { ...filters, status: 'Completed' };
+                let completedOrders = [...OrdersData];
+                
+                // Apply search filter
+                if (searchInput.trim()) {
+                  const searchLower = searchInput.toLowerCase().trim();
+                  completedOrders = completedOrders.filter((order) => {
+                    // Handle orderNo
+                    const orderNo = order.orderNo ? String(order.orderNo).toLowerCase() : '';
+                    
+                    // Handle orderBy - could be object with name property or just the ID
+                    let orderByName = '';
+                    if (order.orderBy) {
+                      if (typeof order.orderBy === 'object' && order.orderBy.name) {
+                        orderByName = String(order.orderBy.name).toLowerCase();
+                      } else if (typeof order.orderBy === 'string') {
+                        orderByName = String(order.orderBy).toLowerCase();
+                      }
+                    }
+                    
+                    // Handle orderTo - could be object with name property or just the ID
+                    let orderToName = '';
+                    if (order.orderTo) {
+                      if (typeof order.orderTo === 'object' && order.orderTo.name) {
+                        orderToName = String(order.orderTo.name).toLowerCase();
+                      } else if (typeof order.orderTo === 'string') {
+                        orderToName = String(order.orderTo).toLowerCase();
+                      }
+                    }
+                    
+                    // Handle category and subCategory
+                    const category = order.category ? String(order.category).toLowerCase() : '';
+                    const subCategory = order.subCategory ? String(order.subCategory).toLowerCase() : '';
+                    
+                    // Handle weight (quantity)
+                    const weight = order.weight ? String(order.weight).toLowerCase() : '';
+                    
+                    // Handle totalPrice (amount)
+                    const totalPrice = order.totalPrice ? String(order.totalPrice).toLowerCase() : '';
+                    
+                    return (
+                      orderNo.includes(searchLower) ||
+                      orderByName.includes(searchLower) ||
+                      orderToName.includes(searchLower) ||
+                      category.includes(searchLower) ||
+                      subCategory.includes(searchLower) ||
+                      weight.includes(searchLower) ||
+                      totalPrice.includes(searchLower)
+                    );
+                  });
+                }
+                
+                // Filter by Completed status
+                completedOrders = completedOrders.filter((order) => order.orderStatus === 'Completed');
+                
+                // Category filter
+                if (completedFilters.category !== 'all') {
+                  completedOrders = completedOrders.filter((order) => order.category === completedFilters.category);
+                }
+                
+                // SubCategory filter
+                if (completedFilters.subCategory !== 'all') {
+                  completedOrders = completedOrders.filter((order) => order.subCategory === completedFilters.subCategory);
+                }
+                
+                // Sort
+                completedOrders.sort((a, b) => {
+                  switch (completedFilters.sortBy) {
+                    case 'date-desc':
+                      return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+                    case 'date-asc':
+                      return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+                    case 'amount-desc':
+                      return (b.totalPrice || 0) - (a.totalPrice || 0);
+                    case 'amount-asc':
+                      return (a.totalPrice || 0) - (b.totalPrice || 0);
+                    case 'orderNo-asc':
+                      return (a.orderNo || '').localeCompare(b.orderNo || '');
+                    case 'orderNo-desc':
+                      return (b.orderNo || '').localeCompare(a.orderNo || '');
+                    default:
+                      return 0;
+                  }
+                });
+                
+                const completedRows = completedOrders.map((el, index) => {
+                  return {
+                    'Order From': el.orderBy ? el.orderBy.name : 'Default Name',
+                    'Order To': el.orderTo && el.orderTo.name ? el.orderTo.name : 'Unknown',
+                    Category: el.category && el.category ? el.category : 'Unknown',
+                    Quantity: el.weight && el.weight ? el.weight : 'Unknown',
+                    Amount: el.totalPrice,
+                    Status: el.orderStatus,
+                    'Order Date': new Date(el.createdAt).toLocaleDateString(),
+                    View: <RemoveRedEyeIcon onClick={() => handleViewOrderClick(el._id)} />,
+                    Update: <BorderColorIcon onClick={() => handleUpdateOrderClick(el._id)}  />,
+                    Delete: <DeleteIcon onClick={() => handleDeleteClick(el._id)} />,
+                  };
+                });
+                return completedRows.length > 0 ? (
+                  <GenralTabel rows={completedRows} column={columns} />
+                ) : (
+                  <Box sx={{ textAlign: 'center', padding: '40px' }}>
+                    <Typography variant="h6" color="textSecondary">
+                      No completed orders found
+                    </Typography>
+                  </Box>
+                );
+              })()}
             </CustomTabPanel>
           </Box>
         </CardContent>

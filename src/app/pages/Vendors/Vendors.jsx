@@ -92,6 +92,15 @@ export const Vendors = () => {
   const [WholesalersData, setWholesalersData] = useState([]);
   const [MediatorsData, setMediatorsData] = useState([]);
   const [FactoryData, setFactoryData] = useState([]);
+  
+  // Filter states
+  const [filters, setFilters] = useState({
+    status: 'all', // 'all', 'active', 'inactive'
+    kycStatus: 'all', // 'all', 'approved', 'rejected', 'pending', 'incomplete'
+    category: 'all', // 'all' or specific category name
+    sortBy: 'name-asc', // 'name-asc', 'name-desc', 'date-asc', 'date-desc'
+  });
+  
   const [open, setOpen] = useState(false);
   const [deleteId, setDeleteId] = useState(null);
   const [kycModalOpen, setKycModalOpen] = useState(false);
@@ -112,19 +121,113 @@ export const Vendors = () => {
     setValue(newValue);
   };
 
-  const handleSearch = () => {
-    // const filteredData = rows.filter((row) =>
-    //   Object.values(row)
-    //     .filter((value) => typeof value === 'string') // Filter only string values
-    //     .some((value) =>
-    //       value.toLowerCase().includes(searchInput.toLowerCase())
-    //     )
-    // );
-    // setFilterRows(filteredData);
+  // Get unique categories from all vendors
+  const getAllCategories = () => {
+    const categorySet = new Set();
+    AllVendorsData.forEach((vendor) => {
+      if (vendor.category && Array.isArray(vendor.category)) {
+        vendor.category.forEach((cat) => {
+          if (cat.name) {
+            categorySet.add(cat.name);
+          }
+        });
+      }
+    });
+    return Array.from(categorySet).sort();
   };
+
+  // Filter function
+  const applyFilters = (data) => {
+    if (!data || data.length === 0) return [];
+
+    let filtered = [...data];
+
+    // Search filter (name, email, phoneNumber, businessName)
+    if (searchInput.trim()) {
+      const searchLower = searchInput.toLowerCase().trim();
+      filtered = filtered.filter((vendor) => {
+        const name = (vendor.name || '').toLowerCase();
+        const email = (vendor.email || '').toLowerCase();
+        const phone = (vendor.phoneNumber || '').toLowerCase();
+        const businessName = (vendor.businessName || '').toLowerCase();
+        return (
+          name.includes(searchLower) ||
+          email.includes(searchLower) ||
+          phone.includes(searchLower) ||
+          businessName.includes(searchLower)
+        );
+      });
+    }
+
+    // Status filter
+    if (filters.status !== 'all') {
+      filtered = filtered.filter((vendor) => {
+        if (filters.status === 'active') {
+          return vendor.status === true;
+        } else if (filters.status === 'inactive') {
+          return vendor.status === false;
+        }
+        return true;
+      });
+    }
+
+    // KYC Status filter
+    if (filters.kycStatus !== 'all') {
+      filtered = filtered.filter((vendor) => {
+        const kycData = kycDataMap[vendor.id || vendor._id];
+        if (filters.kycStatus === 'incomplete') {
+          return !kycData;
+        } else if (kycData) {
+          return kycData.status === filters.kycStatus;
+        }
+        return false;
+      });
+    }
+
+    // Category filter
+    if (filters.category !== 'all') {
+      filtered = filtered.filter((vendor) => {
+        if (vendor.category && Array.isArray(vendor.category)) {
+          return vendor.category.some((cat) => cat.name === filters.category);
+        }
+        return false;
+      });
+    }
+
+    // Sort
+    filtered.sort((a, b) => {
+      switch (filters.sortBy) {
+        case 'name-asc':
+          return (a.name || '').localeCompare(b.name || '');
+        case 'name-desc':
+          return (b.name || '').localeCompare(a.name || '');
+        case 'date-asc':
+          return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+        case 'date-desc':
+          return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+        default:
+          return 0;
+      }
+    });
+
+    return filtered;
+  };
+
+  const handleFilterChange = (filterName, value) => {
+    setFilters((prev) => ({
+      ...prev,
+      [filterName]: value,
+    }));
+  };
+
   const handleResetFilter = () => {
     setSearchInput("");
-    // setFilterRows(rows);
+    setFilters({
+      status: 'all',
+      kycStatus: 'all',
+      category: 'all',
+      sortBy: 'name-asc',
+    });
   };
 
   const handelAddVendors = () => [navigate("add")];
@@ -392,7 +495,6 @@ export const Vendors = () => {
 
   const columns = [
     { name: "Name" },
-    { name: "Email" },
     { name: "Phone" },
     // { name: "Address" },
     // { name: "City" },
@@ -404,16 +506,26 @@ export const Vendors = () => {
     { name: "Delete" }
   ];
 
-  const rows = CollectorsData.map((collector, index) => ({
-    name: (
-      <span
-        style={{ color: "#1976d2", cursor: "pointer", textDecoration: "underline" }}
-        onClick={() => navigate(`order-history/${collector.id}`)}
-      >
-        {collector.name}
-      </span>
+  // Apply filters to each category
+  const filteredCollectorsData = applyFilters(CollectorsData);
+  const filteredWholesalersData = applyFilters(WholesalersData);
+  const filteredMediatorsData = applyFilters(MediatorsData);
+  const filteredFactoryData = applyFilters(FactoryData);
+
+  const rows = filteredCollectorsData.map((collector, index) => ({
+    Name: (
+      <Box>
+        <span
+          style={{ color: "#1976d2", cursor: "pointer", textDecoration: "underline", fontWeight: 600, fontSize: "14px", display: "block" }}
+          onClick={() => navigate(`order-history/${collector.id}`)}
+        >
+          {collector.name}
+        </span>
+        <Typography component="div" sx={{ fontSize: "12px", color: "#6b7280", marginTop: "4px" }}>
+          {collector.email || "N/A"}
+        </Typography>
+      </Box>
     ),
-    email: collector.email,
     phone: collector.phoneNumber,
     // address: collector.Address,
     // city: collector.city,
@@ -425,16 +537,20 @@ export const Vendors = () => {
     delete: <DeleteIcon onClick={() => handleDeleteClick(collector.id)}/>
   }));
 
-  const rows2 = WholesalersData.map((wholesaler, index) => ({
-    name: (
-      <span
-        style={{ color: "#1976d2", cursor: "pointer", textDecoration: "underline" }}
-        onClick={() => navigate(`order-history/${wholesaler.id}`)}
-      >
-        {wholesaler.name}
-      </span>
+  const rows2 = filteredWholesalersData.map((wholesaler, index) => ({
+    Name: (
+      <Box>
+        <span
+          style={{ color: "#1976d2", cursor: "pointer", textDecoration: "underline", fontWeight: 600, fontSize: "14px", display: "block" }}
+          onClick={() => navigate(`order-history/${wholesaler.id}`)}
+        >
+          {wholesaler.name}
+        </span>
+        <Typography component="div" sx={{ fontSize: "12px", color: "#6b7280", marginTop: "4px" }}>
+          {wholesaler.email || "N/A"}
+        </Typography>
+      </Box>
     ),
-    email: wholesaler.email,
     phone: wholesaler.phoneNumber,
     // address: wholesaler.Address,
     // city: wholesaler.city,
@@ -446,16 +562,20 @@ export const Vendors = () => {
     delete: <DeleteIcon onClick={() => handleDeleteClick(wholesaler.id)}/>
   }));
 
-  const rows3 = MediatorsData.map((mediator, index) => ({
-    name: (
-      <span
-        style={{ color: "#1976d2", cursor: "pointer", textDecoration: "underline" }}
-        onClick={() => navigate(`/rder-history/${mediator.id}`)}
-      >
-        {mediator.name}
-      </span>
+  const rows3 = filteredMediatorsData.map((mediator, index) => ({
+    Name: (
+      <Box>
+        <span
+          style={{ color: "#1976d2", cursor: "pointer", textDecoration: "underline", fontWeight: 600, fontSize: "14px", display: "block" }}
+          onClick={() => navigate(`order-history/${mediator.id}`)}
+        >
+          {mediator.name}
+        </span>
+        <Typography component="div" sx={{ fontSize: "12px", color: "#6b7280", marginTop: "4px" }}>
+          {mediator.email || "N/A"}
+        </Typography>
+      </Box>
     ),
-    email: mediator.email,
     phone: mediator.phoneNumber,
     // address: mediator.Address,
     // city: mediator.city,
@@ -467,16 +587,20 @@ export const Vendors = () => {
     delete: <DeleteIcon onClick={() => handleDeleteClick(mediator.id)}/>
   }));
 
-  const rows4 = FactoryData.map((factory, index) => ({
-    name: (
-      <span
-        style={{ color: "#1976d2", cursor: "pointer", textDecoration: "underline" }}
-        onClick={() => navigate(`order-history/${factory.id}`)}
-      >
-        {factory.name}
-      </span>
+  const rows4 = filteredFactoryData.map((factory, index) => ({
+    Name: (
+      <Box>
+        <span
+          style={{ color: "#1976d2", cursor: "pointer", textDecoration: "underline", fontWeight: 600, fontSize: "14px", display: "block" }}
+          onClick={() => navigate(`order-history/${factory.id}`)}
+        >
+          {factory.name}
+        </span>
+        <Typography component="div" sx={{ fontSize: "12px", color: "#6b7280", marginTop: "4px" }}>
+          {factory.email || "N/A"}
+        </Typography>
+      </Box>
     ),
-    email: factory.email,
     phone: factory.phoneNumber,
     // address: factory.Address,
     // city: factory.city,
@@ -591,7 +715,7 @@ export const Vendors = () => {
                   />
                   <Tab
                     label="Scrap Factory"
-                    {...a11yProps(2)}
+                    {...a11yProps(3)}
                     style={{
                       fontSize: "16px",
                       fontWeight: 600,
@@ -611,15 +735,16 @@ export const Vendors = () => {
                 marginTop: "20px",
                 justifyContent: "left",
                 alignItems: "center",
+                flexWrap: "wrap",
+                gap: "10px",
               }}
             >
-              {/* <TextField fullWidth label="Search" /> */}
-
+              {/* Search Input */}
               <TextField
-                label="Search"
+                label="Search (Name, Email, Phone, Business)"
                 id="outlined-start-adornment"
                 size="small"
-                sx={{ m: 1, width: "250px" }}
+                sx={{ m: 1, width: "280px" }}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
@@ -631,16 +756,75 @@ export const Vendors = () => {
                 onChange={(e) => setSearchInput(e.target.value)}
               />
 
+              {/* Status Filter */}
+              <FormControl size="small" sx={{ m: 1, minWidth: 150 }}>
+                <Select
+                  value={filters.status}
+                  onChange={(e) => handleFilterChange('status', e.target.value)}
+                  displayEmpty
+                >
+                  <MenuItem value="all">All Status</MenuItem>
+                  <MenuItem value="active">Active</MenuItem>
+                  <MenuItem value="inactive">Inactive</MenuItem>
+                </Select>
+              </FormControl>
+
+              {/* KYC Status Filter */}
+              <FormControl size="small" sx={{ m: 1, minWidth: 150 }}>
+                <Select
+                  value={filters.kycStatus}
+                  onChange={(e) => handleFilterChange('kycStatus', e.target.value)}
+                  displayEmpty
+                >
+                  <MenuItem value="all">All KYC Status</MenuItem>
+                  <MenuItem value="approved">Approved</MenuItem>
+                  <MenuItem value="rejected">Rejected</MenuItem>
+                  <MenuItem value="pending">Pending</MenuItem>
+                  <MenuItem value="incomplete">Incomplete</MenuItem>
+                </Select>
+              </FormControl>
+
+              {/* Category Filter */}
+              <FormControl size="small" sx={{ m: 1, minWidth: 150 }}>
+                <Select
+                  value={filters.category}
+                  onChange={(e) => handleFilterChange('category', e.target.value)}
+                  displayEmpty
+                >
+                  <MenuItem value="all">All Categories</MenuItem>
+                  {getAllCategories().map((category) => (
+                    <MenuItem key={category} value={category}>
+                      {category}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+
+              {/* Sort Filter */}
+              <FormControl size="small" sx={{ m: 1, minWidth: 150 }}>
+                <Select
+                  value={filters.sortBy}
+                  onChange={(e) => handleFilterChange('sortBy', e.target.value)}
+                  displayEmpty
+                >
+                  <MenuItem value="name-asc">Name (A-Z)</MenuItem>
+                  <MenuItem value="name-desc">Name (Z-A)</MenuItem>
+                  <MenuItem value="date-desc">Newest First</MenuItem>
+                  <MenuItem value="date-asc">Oldest First</MenuItem>
+                </Select>
+              </FormControl>
+
+              {/* Reset Filter Button */}
               <Button
-                variant="contained"
+                variant="outlined"
+                onClick={handleResetFilter}
                 style={{
-                  marginLeft: "20px",
-                  background: "black",
-                  height: "33px",
+                  marginLeft: "10px",
+                  height: "40px",
                 }}
                 startIcon={<FilterListIcon />}
               >
-                A-Z
+                Reset
               </Button>
             </Box>
           </Box>
@@ -654,7 +838,7 @@ export const Vendors = () => {
             }}
           >
            <CustomTabPanel value={value} index={0}>
-          {CollectorsData && CollectorsData.length > 0 ? (
+          {filteredCollectorsData && filteredCollectorsData.length > 0 ? (
             <GenralTabel rows={rows} column={columns} />
           ) : (
             <Grid item xs={12} style={{ textAlign: "center" }}>
@@ -671,7 +855,7 @@ export const Vendors = () => {
         </CustomTabPanel>
 
         <CustomTabPanel value={value} index={1}>
-          {WholesalersData && WholesalersData.length > 0 ? (
+          {filteredWholesalersData && filteredWholesalersData.length > 0 ? (
             <GenralTabel rows={rows2} column={columns} />
           ) : (
             <Grid item xs={12} style={{ textAlign: "center" }}>
@@ -688,7 +872,7 @@ export const Vendors = () => {
         </CustomTabPanel>
 
         <CustomTabPanel value={value} index={2}>
-          {MediatorsData && MediatorsData.length > 0 ? (
+          {filteredMediatorsData && filteredMediatorsData.length > 0 ? (
             <GenralTabel rows={rows3} column={columns} />
           ) : (
             <Grid item xs={12} style={{ textAlign: "center" }}>
@@ -706,7 +890,7 @@ export const Vendors = () => {
         </CustomTabPanel>
 
         <CustomTabPanel value={value} index={3}>
-          {FactoryData && FactoryData.length > 0 ? (
+          {filteredFactoryData && filteredFactoryData.length > 0 ? (
             <GenralTabel rows={rows4} column={columns} />
           ) : (
             <Grid item xs={12} style={{ textAlign: "center" }}>

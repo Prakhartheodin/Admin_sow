@@ -2,7 +2,7 @@ import { Box, Button, Card, CardContent, Tab,InputAdornment, Tabs, Typography, T
   DialogActions,
   DialogContent,
   DialogContentText,
-  DialogTitle, } from '@mui/material'
+  DialogTitle, FormControl, Select, MenuItem, InputLabel } from '@mui/material'
 import React, { useEffect, useState } from 'react'
 import AddIcon from '@mui/icons-material/Add';
 import PropTypes from 'prop-types';
@@ -85,6 +85,14 @@ export const Users = () => {
   const [open, setOpen] = useState(false);
   const [OrdersData,setOrderData] = useState([]);
   
+  // Filter states
+  const [filters, setFilters] = useState({
+    profileType: 'all', // 'all', 'household', 'office', 'shopkeeper'
+    status: 'all', // 'all', 'active', 'inactive'
+    kycStatus: 'all', // 'all', 'verified', 'notVerified'
+    sortBy: 'name-asc', // 'name-asc', 'name-desc', 'date-asc', 'date-desc'
+  });
+  
   const [deleteId, setDeleteId] = useState(null);
   const handleOpen = () => setOpen(true);
   const handleClose = () => {
@@ -100,19 +108,97 @@ const navigate = useNavigate()
     setValue(newValue);
   };
 
-  const handleSearch = () => {
-    // const filteredData = rows.filter((row) =>
-    //   Object.values(row)
-    //     .filter((value) => typeof value === 'string') // Filter only string values
-    //     .some((value) =>
-    //       value.toLowerCase().includes(searchInput.toLowerCase())
-    //     )
-    // );
-    // setFilterRows(filteredData);
+  // Filter function
+  const applyFilters = (data) => {
+    if (!data || !data.results || data.results.length === 0) return [];
+
+    let filtered = [...data.results];
+
+    // Search filter (name, email, phoneNumber, referralCode)
+    if (searchInput.trim()) {
+      const searchLower = searchInput.toLowerCase().trim();
+      filtered = filtered.filter((user) => {
+        const firstName = (user.firstName || '').toLowerCase();
+        const lastName = (user.lastName || '').toLowerCase();
+        const fullName = `${firstName} ${lastName}`.trim();
+        const email = (user.email || '').toLowerCase();
+        const phone = (user.phoneNumber || '').toLowerCase();
+        const referralCode = (user.referralCode || '').toLowerCase();
+        return (
+          fullName.includes(searchLower) ||
+          firstName.includes(searchLower) ||
+          lastName.includes(searchLower) ||
+          email.includes(searchLower) ||
+          phone.includes(searchLower) ||
+          referralCode.includes(searchLower)
+        );
+      });
+    }
+
+    // Profile Type filter
+    if (filters.profileType !== 'all') {
+      filtered = filtered.filter((user) => {
+        return user.profileType === filters.profileType;
+      });
+    }
+
+    // Status filter
+    if (filters.status !== 'all') {
+      filtered = filtered.filter((user) => {
+        return user.status === filters.status;
+      });
+    }
+
+    // KYC Status filter
+    if (filters.kycStatus !== 'all') {
+      filtered = filtered.filter((user) => {
+        if (filters.kycStatus === 'verified') {
+          return user.isKYCVerified === true;
+        } else if (filters.kycStatus === 'notVerified') {
+          return user.isKYCVerified === false || !user.isKYCVerified;
+        }
+        return true;
+      });
+    }
+
+    // Sort
+    filtered.sort((a, b) => {
+      switch (filters.sortBy) {
+        case 'name-asc':
+          const nameA = `${a.firstName || ''} ${a.lastName || ''}`.trim().toLowerCase();
+          const nameB = `${b.firstName || ''} ${b.lastName || ''}`.trim().toLowerCase();
+          return nameA.localeCompare(nameB);
+        case 'name-desc':
+          const nameA2 = `${a.firstName || ''} ${a.lastName || ''}`.trim().toLowerCase();
+          const nameB2 = `${b.firstName || ''} ${b.lastName || ''}`.trim().toLowerCase();
+          return nameB2.localeCompare(nameA2);
+        case 'date-asc':
+          return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+        case 'date-desc':
+          return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+        default:
+          return 0;
+      }
+    });
+
+    return filtered;
   };
+
+  const handleFilterChange = (filterName, value) => {
+    setFilters((prev) => ({
+      ...prev,
+      [filterName]: value,
+    }));
+  };
+
   const handleResetFilter = () => {
     setSearchInput('');
-    // setFilterRows(rows);
+    setFilters({
+      profileType: 'all',
+      status: 'all',
+      kycStatus: 'all',
+      sortBy: 'name-asc',
+    });
   };
 
   const handelAddUsers = () =>{
@@ -185,28 +271,31 @@ const navigate = useNavigate()
     { name: "Delete" },
   ];
 
-  const rows = AllUsersData.results?.map((el) => {
+  // Apply filters to the data
+  const filteredUsers = applyFilters(AllUsersData);
+
+  const rows = filteredUsers.map((el) => {
     return {
       Name: `${el.firstName} ${el.lastName}`,
       'Phone Number': el.phoneNumber,
       Email: el.email,
-      'Profile Type': el.profileType,
+      'Profile Type': el.profileType || 'N/A',
       'KYC Status': el.isKYCVerified ? 
         <Button color='success' variant="contained" size="small">Verified</Button> : 
         <Button color='error' variant="contained" size="small">Not Verified</Button>,
       Status: el.status === 'active' ? 
         <Button color='success' variant="contained" size="small">Active</Button> : 
         <Button color='error' variant="contained" size="small">Inactive</Button>,
-      'Referral Code': el.referralCode,
-      View: <RemoveRedEyeIcon onClick={() => handelViewUserClick(el.id)} />,
-      Update: <BorderColorIcon onClick={() => navigate(`/users/edit/${el.id}`)} />,
-      Delete: <DeleteIcon onClick={() => handleDeleteClick(el.id)} />,
+      'Referral Code': el.referralCode || 'N/A',
+      View: <RemoveRedEyeIcon style={{ cursor: 'pointer' }} onClick={() => handelViewUserClick(el.id)} />,
+      Update: <BorderColorIcon style={{ cursor: 'pointer' }} onClick={() => navigate(`/users/edit/${el.id}`)} />,
+      Delete: <DeleteIcon style={{ cursor: 'pointer' }} onClick={() => handleDeleteClick(el.id)} />,
     }
-  }) || [];
+  });
 
   useEffect(()=>{
     fetchUser()
-  },[])
+  },[update])
 
   return (
     <Box >
@@ -215,43 +304,158 @@ const navigate = useNavigate()
         <CardContent>
 
           <Box >
-          <Box style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <Box sx={{
+            display: "flex",
+            flexDirection: { xs: "column", sm: "row" },
+            justifyContent: "space-between",
+            alignItems: { xs: "flex-start", sm: "center" },
+            gap: { xs: 2, sm: 0 }
+          }}>
             <Box>
-            <Typography style={{fontSize:"40px",fontWeight:600,fontFamily:"sans-serif"}} >
+            <Typography sx={{
+              fontSize: { xs: "28px", sm: "32px", md: "40px" },
+              fontWeight: 600,
+              fontFamily: "sans-serif"
+            }}>
              Users
             </Typography>
             </Box>
            
 
-            <Box>
-              <Button variant="contained" style={{backgroundColor:"black"}}>Departments</Button>
-              <Button variant="contained" style={{marginLeft:"20px",background:"#FF8604"}} startIcon={<AddIcon />} onClick={handelAddUsers} >Add User</Button>
+            <Box sx={{
+              display: "flex",
+              flexDirection: { xs: "column", sm: "row" },
+              gap: { xs: 1, sm: 0 },
+              width: { xs: "100%", sm: "auto" }
+            }}>
+              <Button 
+                variant="contained" 
+                sx={{
+                  backgroundColor: "black",
+                  width: { xs: "100%", sm: "auto" },
+                  marginLeft: { xs: 0, sm: 0 }
+                }}
+              >
+                Departments
+              </Button>
+              <Button 
+                variant="contained" 
+                sx={{
+                  marginLeft: { xs: 0, sm: "20px" },
+                  background: "#FF8604",
+                  width: { xs: "100%", sm: "auto" },
+                  marginTop: { xs: 1, sm: 0 }
+                }} 
+                startIcon={<AddIcon />} 
+                onClick={handelAddUsers}
+              >
+                Add User
+              </Button>
             </Box>
           </Box>
              
 
-      <Box sx={{display:"flex",marginTop:"20px",justifyContent:"left",alignItems:"center"}}>
-            {/* <TextField fullWidth label="Search" /> */}
-            
+      <Box sx={{
+        display: "flex",
+        marginTop: "20px",
+        justifyContent: { xs: "center", sm: "left" },
+        alignItems: "center",
+        flexWrap: "wrap",
+        gap: 1
+      }}>
             <TextField
           label="Search"
           id="outlined-start-adornment"
           size='small'
-          sx={{ m: 1, width: '250px' }}
+          sx={{ m: { xs: 0.5, sm: 1 }, width: { xs: '100%', sm: '250px' } }}
           InputProps={{
             startAdornment: <InputAdornment position="start"><SearchIcon/></InputAdornment>,
           }}
           value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
+          onChange={(e) => setSearchInput(e.target.value)}
+          placeholder="Search by name, email, phone..."
         />
 
-<Button variant="contained" style={{marginLeft:"20px",background:"black",height:"33px"}} startIcon={<FilterListIcon />} >A-Z</Button>
+        {/* Profile Type Filter */}
+        <FormControl size="small" sx={{ m: { xs: 0.5, sm: 1 }, minWidth: { xs: '100%', sm: 150 }, width: { xs: '100%', sm: 'auto' } }}>
+          <InputLabel>Profile Type</InputLabel>
+          <Select
+            value={filters.profileType}
+            onChange={(e) => handleFilterChange('profileType', e.target.value)}
+            label="Profile Type"
+          >
+            <MenuItem value="all">All Types</MenuItem>
+            <MenuItem value="household">Household</MenuItem>
+            <MenuItem value="office">Office</MenuItem>
+            <MenuItem value="shopkeeper">Shopkeeper</MenuItem>
+          </Select>
+        </FormControl>
+
+        {/* Status Filter */}
+        <FormControl size="small" sx={{ m: { xs: 0.5, sm: 1 }, minWidth: { xs: '100%', sm: 150 }, width: { xs: '100%', sm: 'auto' } }}>
+          <InputLabel>Status</InputLabel>
+          <Select
+            value={filters.status}
+            onChange={(e) => handleFilterChange('status', e.target.value)}
+            label="Status"
+          >
+            <MenuItem value="all">All Status</MenuItem>
+            <MenuItem value="active">Active</MenuItem>
+            <MenuItem value="inactive">Inactive</MenuItem>
+          </Select>
+        </FormControl>
+
+        {/* KYC Status Filter */}
+        <FormControl size="small" sx={{ m: { xs: 0.5, sm: 1 }, minWidth: { xs: '100%', sm: 150 }, width: { xs: '100%', sm: 'auto' } }}>
+          <InputLabel>KYC Status</InputLabel>
+          <Select
+            value={filters.kycStatus}
+            onChange={(e) => handleFilterChange('kycStatus', e.target.value)}
+            label="KYC Status"
+          >
+            <MenuItem value="all">All KYC Status</MenuItem>
+            <MenuItem value="verified">Verified</MenuItem>
+            <MenuItem value="notVerified">Not Verified</MenuItem>
+          </Select>
+        </FormControl>
+
+        {/* Sort Filter */}
+        <FormControl size="small" sx={{ m: { xs: 0.5, sm: 1 }, minWidth: { xs: '100%', sm: 150 }, width: { xs: '100%', sm: 'auto' } }}>
+          <InputLabel>Sort By</InputLabel>
+          <Select
+            value={filters.sortBy}
+            onChange={(e) => handleFilterChange('sortBy', e.target.value)}
+            label="Sort By"
+          >
+            <MenuItem value="name-asc">Name (A-Z)</MenuItem>
+            <MenuItem value="name-desc">Name (Z-A)</MenuItem>
+            <MenuItem value="date-desc">Newest First</MenuItem>
+            <MenuItem value="date-asc">Oldest First</MenuItem>
+          </Select>
+        </FormControl>
+
+        {/* Reset Filter Button */}
+        <Button 
+          variant="outlined" 
+          size="small"
+          onClick={handleResetFilter}
+          sx={{ 
+            m: { xs: 0.5, sm: 1 }, 
+            height: '40px',
+            width: { xs: '100%', sm: 'auto' }
+          }}
+        >
+          Reset Filters
+        </Button>
             </Box>
           </Box>
          
-         <Box sx={{marginTop:"50px"}}>
+         <Box sx={{
+           marginTop: { xs: "20px", sm: "50px" },
+           width: "100%",
+           overflowX: "auto"
+         }}>
           <GenralTabel rows={rows} column={columns} />
-
          </Box>
           
     

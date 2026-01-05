@@ -1,0 +1,74 @@
+/* Override any default margins/padding from SCSS */
+#kt_app_sidebar {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  padding: 0 !important;
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  height: 100vh !important;
+  z-index: 100 !important;
+}
+
+/* Always enforce width via inline styles - CSS variables should not override */
+#kt_app_sidebar {
+  width: var(--sidebar-custom-width, 22%) !important;
+  max-width: var(--sidebar-custom-width, 22%) !important;
+  min-width: var(--sidebar-custom-width, 22%) !important;
+}
+
+#kt_app_wrapper {
+  gap: 0 !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  margin-bottom: 0 !important;
+  padding: 0 !important;
+  position: relative !important;
+  /* Allow margin-top to be set for header spacing, sidebar is fixed from top */
+}
+
+#kt_app_main {
+  padding-left: 0 !important;
+  /* margin-left is set dynamically based on sidebar state */
+}
+
+/* Glassmorphism enhancements */
+#kt_app_sidebar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(
+    135deg,
+    rgba(59, 130, 246, 0.1) 0%,
+    rgba(147, 51, 234, 0.1) 50%,
+    rgba(236, 72, 153, 0.1) 100%
+  );
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Smooth scrollbar styling for glassmorphism */
+#kt_app_sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+
+#kt_app_sidebar::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+}
+
+#kt_app_sidebar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  backdrop-filter: blur(10px);
+}
+
+#kt_app_sidebar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+

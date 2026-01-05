@@ -16,6 +16,7 @@ import {
   TableHead,
   TableRow,
   Paper,
+  FormControl,
 } from "@mui/material";
 import React, { useEffect, useState, useCallback } from "react";
 
@@ -66,6 +67,15 @@ export const MarketRates = () => {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [aiModalOpen, setAiModalOpen] = useState(false);
+  
+  // Filter states
+  const [filters, setFilters] = useState({
+    state: 'all', // 'all' or specific state name
+    city: 'all', // 'all' or specific city name
+    category: 'all', // 'all' or specific category name
+    subCategory: 'all', // 'all' or specific subCategory name
+    sortBy: 'date-desc', // 'date-desc', 'date-asc', 'price-desc', 'price-asc', 'name-asc', 'name-desc', 'category-asc', 'category-desc'
+  });
 
   const handleChange = (event, newValue) => {
     setValue(newValue);
@@ -125,8 +135,91 @@ export const MarketRates = () => {
     navigate(`/market-rates-view/${id}`);
   };
 
+  // handleStateChange is now integrated into handleFilterChange
+  // This function is kept for Excel export compatibility
   const handleStateChange = (event) => {
-    setSelectedState(event.target.value); // Update the selected state
+    // Update filter state
+    const newState = event.target.value === "All" || event.target.value === 'all' ? 'all' : event.target.value;
+    setFilters((prev) => ({
+      ...prev,
+      state: newState,
+      city: 'all', // Reset city when state changes
+    }));
+    // Also update selectedState for Excel download compatibility
+    setSelectedState(event.target.value === 'all' ? "All" : event.target.value);
+  };
+
+  // Get unique cities from MarketData (filtered by selected state if applicable)
+  const getAllCities = () => {
+    const citySet = new Set();
+    MarketData.forEach((item) => {
+      if (item.City) {
+        // If state filter is set, only include cities from that state
+        if (filters.state === 'all' || item.State === filters.state) {
+          citySet.add(item.City);
+        }
+      }
+    });
+    return Array.from(citySet).sort();
+  };
+
+  // Get unique categories from MarketData
+  const getAllCategories = () => {
+    const categorySet = new Set();
+    MarketData.forEach((item) => {
+      if (item.Category && item.Category !== 'N/A') {
+        categorySet.add(item.Category);
+      }
+    });
+    return Array.from(categorySet).sort();
+  };
+
+  // Get unique subcategories from MarketData (filtered by selected category if applicable)
+  const getAllSubCategories = () => {
+    const subCategorySet = new Set();
+    MarketData.forEach((item) => {
+      if (item.SubCategory && item.SubCategory !== 'N/A') {
+        // If category filter is set, only include subcategories from that category
+        if (filters.category === 'all' || item.Category === filters.category) {
+          subCategorySet.add(item.SubCategory);
+        }
+      }
+    });
+    return Array.from(subCategorySet).sort();
+  };
+
+  const handleFilterChange = (filterName, value) => {
+    setFilters((prev) => {
+      const newFilters = {
+        ...prev,
+        [filterName]: value,
+      };
+      // Reset city filter when state changes
+      if (filterName === 'state' && value !== prev.state) {
+        newFilters.city = 'all';
+        // Also update selectedState for Excel export compatibility
+        setSelectedState(value === 'all' ? "All" : value);
+      }
+      // Reset subCategory filter when category changes
+      if (filterName === 'category' && value !== prev.category) {
+        newFilters.subCategory = 'all';
+      }
+      return newFilters;
+    });
+  };
+
+  const handleResetFilter = () => {
+    setSearchInput("");
+    setFromDate("");
+    setToDate("");
+    setSelectedState("All");
+    setFilters({
+      state: 'all',
+      city: 'all',
+      category: 'all',
+      subCategory: 'all',
+      sortBy: 'date-desc',
+    });
   };
 
   const getSubCategoriesByCategoryName = async (categoryName) => {
@@ -563,9 +656,24 @@ export const MarketRates = () => {
   useEffect(() => {
     let filteredData = [...MarketData]; // Start with all data
     
-    // Apply state filter if selected
-    if (selectedState && selectedState !== "All") {
-      filteredData = filteredData.filter(item => item.State === selectedState);
+    // Apply state filter
+    if (filters.state !== 'all') {
+      filteredData = filteredData.filter(item => item.State === filters.state);
+    }
+    
+    // Apply city filter
+    if (filters.city !== 'all') {
+      filteredData = filteredData.filter(item => item.City === filters.city);
+    }
+    
+    // Apply category filter
+    if (filters.category !== 'all') {
+      filteredData = filteredData.filter(item => item.Category === filters.category);
+    }
+    
+    // Apply subCategory filter
+    if (filters.subCategory !== 'all') {
+      filteredData = filteredData.filter(item => item.SubCategory === filters.subCategory);
     }
     
     // Apply date range filter if both dates are selected
@@ -603,9 +711,35 @@ export const MarketRates = () => {
         (item.City && item.City.toLowerCase().includes(searchTerm)) ||
         (item["Mandi Name"] && item["Mandi Name"].toLowerCase().includes(searchTerm)) ||
         (item.Category && item.Category.toLowerCase().includes(searchTerm)) ||
-        (item.SubCategory && item.SubCategory.toLowerCase().includes(searchTerm))
+        (item.SubCategory && item.SubCategory.toLowerCase().includes(searchTerm)) ||
+        (item.Price && String(item.Price).includes(searchTerm)) ||
+        (item.Unit && item.Unit.toLowerCase().includes(searchTerm))
       );
     }
+
+    // Apply sorting
+    filteredData.sort((a, b) => {
+      switch (filters.sortBy) {
+        case 'date-desc':
+          return new Date(b.date || 0) - new Date(a.date || 0);
+        case 'date-asc':
+          return new Date(a.date || 0) - new Date(b.date || 0);
+        case 'price-desc':
+          return (b.Price || 0) - (a.Price || 0);
+        case 'price-asc':
+          return (a.Price || 0) - (b.Price || 0);
+        case 'name-asc':
+          return (a["Mandi Name"] || '').localeCompare(b["Mandi Name"] || '');
+        case 'name-desc':
+          return (b["Mandi Name"] || '').localeCompare(a["Mandi Name"] || '');
+        case 'category-asc':
+          return (a.Category || '').localeCompare(b.Category || '');
+        case 'category-desc':
+          return (b.Category || '').localeCompare(a.Category || '');
+        default:
+          return 0;
+      }
+    });
     
     // Add delete button to each row and filter out mandiId from display
     const columnNames = column.map(col => col.name);
@@ -642,7 +776,7 @@ export const MarketRates = () => {
     });
     
     setRows(filteredData);
-  }, [selectedState, MarketData, fromDate, toDate, searchInput, handleDelete]);
+  }, [filters, MarketData, fromDate, toDate, searchInput, handleDelete]);
  
 
   return (
@@ -651,16 +785,18 @@ export const MarketRates = () => {
         <CardContent>
           <Box>
             <Box
-              style={{
+              sx={{
                 display: "flex",
+                flexDirection: { xs: "column", sm: "row" },
                 justifyContent: "space-between",
-                alignItems: "center",
+                alignItems: { xs: "flex-start", sm: "center" },
+                gap: { xs: 2, sm: 0 }
               }}
             >
               <Box>
                 <Typography
-                  style={{
-                    fontSize: "40px",
+                  sx={{
+                    fontSize: { xs: "28px", sm: "32px", md: "40px" },
                     fontWeight: 600,
                     fontFamily: "sans-serif",
                   }}
@@ -668,10 +804,18 @@ export const MarketRates = () => {
                   Market Rates 
                 </Typography>
               </Box>
-              <Box>
+              <Box sx={{
+                display: "flex",
+                flexDirection: { xs: "column", sm: "row" },
+                gap: { xs: 1, sm: 0 },
+                width: { xs: "100%", sm: "auto" }
+              }}>
                 <Button
                   variant="contained"
-                  style={{ marginRight: "10px" }}
+                  sx={{ 
+                    marginRight: { xs: 0, sm: "10px" },
+                    width: { xs: "100%", sm: "auto" }
+                  }}
                   onClick={handleExport}
                 >
                   Download Excel
@@ -679,7 +823,10 @@ export const MarketRates = () => {
                 <Button
                   variant="contained"
                   component="label"
-                  style={{ marginRight: "10px" }}
+                  sx={{ 
+                    marginRight: { xs: 0, sm: "10px" },
+                    width: { xs: "100%", sm: "auto" }
+                  }}
                 >
                   Upload Excel
                   <input
@@ -691,7 +838,10 @@ export const MarketRates = () => {
                 <Button
                   variant="contained"
                   onClick={() => setAiModalOpen(true)}
-                  sx={{ backgroundColor: "#65be34" }}
+                  sx={{ 
+                    backgroundColor: "#65be34",
+                    width: { xs: "100%", sm: "auto" }
+                  }}
                 >
                   Market Rates AI
                 </Button>
@@ -706,19 +856,24 @@ export const MarketRates = () => {
               }}
             ></Box>
 
+            {/* Filters Section */}
             <Box
               sx={{
                 display: "flex",
                 marginTop: "20px",
-                justifyContent: "left",
+                justifyContent: { xs: "center", sm: "left" },
                 alignItems: "center",
+                flexWrap: "wrap",
+                gap: 1,
+                width: "100%",
+                minHeight: "60px",
               }}
             >
               <TextField
                 label="Search"
                 id="outlined-start-adornment"
                 size="small"
-                sx={{ m: 1, width: "250px" }}
+                sx={{ m: { xs: 0.5, sm: 1 }, width: { xs: "100%", sm: "250px" } }}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
@@ -728,53 +883,135 @@ export const MarketRates = () => {
                 }}
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search by mandi name, city, state, category..."
               />
 
+              {/* State Filter */}
+              <FormControl size="small" sx={{ m: { xs: 0.5, sm: 1 }, minWidth: { xs: '100%', sm: 150 }, width: { xs: '100%', sm: 'auto' } }}>
+                <InputLabel id="state-filter-label">State</InputLabel>
+                <Select
+                  labelId="state-filter-label"
+                  value={filters.state}
+                  onChange={(e) => handleFilterChange('state', e.target.value)}
+                  label="State"
+                >
+                  <MenuItem value="all">All States</MenuItem>
+                  {states.map((state) => (
+                    <MenuItem key={state} value={state}>
+                      {state}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+
+              {/* City Filter */}
+              <FormControl size="small" sx={{ m: { xs: 0.5, sm: 1 }, minWidth: { xs: '100%', sm: 150 }, width: { xs: '100%', sm: 'auto' } }}>
+                <InputLabel id="city-filter-label">City</InputLabel>
+                <Select
+                  labelId="city-filter-label"
+                  value={filters.city}
+                  onChange={(e) => handleFilterChange('city', e.target.value)}
+                  label="City"
+                  disabled={filters.state === 'all'}
+                >
+                  <MenuItem value="all">All Cities</MenuItem>
+                  {getAllCities().map((city) => (
+                    <MenuItem key={city} value={city}>
+                      {city}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+
+              {/* Category Filter */}
+              <FormControl size="small" sx={{ m: { xs: 0.5, sm: 1 }, minWidth: { xs: '100%', sm: 150 }, width: { xs: '100%', sm: 'auto' } }}>
+                <InputLabel id="category-filter-label">Category</InputLabel>
+                <Select
+                  labelId="category-filter-label"
+                  value={filters.category}
+                  onChange={(e) => handleFilterChange('category', e.target.value)}
+                  label="Category"
+                >
+                  <MenuItem value="all">All Categories</MenuItem>
+                  {getAllCategories().map((category) => (
+                    <MenuItem key={category} value={category}>
+                      {category}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+
+              {/* SubCategory Filter */}
+              <FormControl size="small" sx={{ m: { xs: 0.5, sm: 1 }, minWidth: { xs: '100%', sm: 150 }, width: { xs: '100%', sm: 'auto' } }}>
+                <InputLabel id="subcategory-filter-label">SubCategory</InputLabel>
+                <Select
+                  labelId="subcategory-filter-label"
+                  value={filters.subCategory}
+                  onChange={(e) => handleFilterChange('subCategory', e.target.value)}
+                  label="SubCategory"
+                  disabled={filters.category === 'all'}
+                >
+                  <MenuItem value="all">All SubCategories</MenuItem>
+                  {getAllSubCategories().map((subCategory) => (
+                    <MenuItem key={subCategory} value={subCategory}>
+                      {subCategory}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+
+              {/* Sort Filter */}
+              <FormControl size="small" sx={{ m: { xs: 0.5, sm: 1 }, minWidth: { xs: '100%', sm: 180 }, width: { xs: '100%', sm: 'auto' } }}>
+                <InputLabel id="sortby-filter-label">Sort By</InputLabel>
+                <Select
+                  labelId="sortby-filter-label"
+                  value={filters.sortBy}
+                  onChange={(e) => handleFilterChange('sortBy', e.target.value)}
+                  label="Sort By"
+                >
+                  <MenuItem value="date-desc">Newest First</MenuItem>
+                  <MenuItem value="date-asc">Oldest First</MenuItem>
+                  <MenuItem value="price-desc">Price (High to Low)</MenuItem>
+                  <MenuItem value="price-asc">Price (Low to High)</MenuItem>
+                  <MenuItem value="name-asc">Mandi Name (A-Z)</MenuItem>
+                  <MenuItem value="name-desc">Mandi Name (Z-A)</MenuItem>
+                  <MenuItem value="category-asc">Category (A-Z)</MenuItem>
+                  <MenuItem value="category-desc">Category (Z-A)</MenuItem>
+                </Select>
+              </FormControl>
+
+              {/* Reset Filter Button */}
               <Button
-                variant="contained"
-                style={{
-                  marginLeft: "20px",
-                  background: "black",
-                  height: "33px",
+                variant="outlined"
+                size="small"
+                onClick={handleResetFilter}
+                sx={{ 
+                  m: { xs: 0.5, sm: 1 }, 
+                  height: "40px",
+                  width: { xs: '100%', sm: 'auto' }
                 }}
-                startIcon={<FilterListIcon />}
               >
-                A-Z
+                Reset Filters
               </Button>
             </Box>
           </Box>
-      
-          <Box style={{marginTop:20}}>
-            <InputLabel>Select a State to download particular Excel</InputLabel>
-            <Select
-              labelId="demo-simple-select-label"
-              id="demo-simple-select"
-              value={selectedState}
-              label="State"
-              onChange={handleStateChange}
-              style={{width:"260px"}}
-            >
-              <MenuItem value={"All"}>
-                All
-              </MenuItem>
-              {states.map((state, index) => (
-                <MenuItem key={index} value={state}>
-                  {state}
-                </MenuItem>
-              ))}
-            </Select>
-          </Box>
 
-          <Box style={{marginTop:20}}>
+          <Box sx={{marginTop: { xs: 2, sm: 2.5 }}}>
             <InputLabel>Filter by Date Range</InputLabel>
-            <Box style={{display: 'flex', gap: '10px', alignItems: 'center',marginTop:20}}>
+            <Box sx={{
+              display: 'flex', 
+              flexDirection: { xs: 'column', sm: 'row' },
+              gap: { xs: 2, sm: '10px' }, 
+              alignItems: { xs: 'stretch', sm: 'center' },
+              marginTop: { xs: 2, sm: 2.5 }
+            }}>
               <TextField
                 type="date"
                 label="From Date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
                 size="small"
-                style={{width: "200px"}}
+                sx={{width: { xs: "100%", sm: "200px" }}}
                 InputLabelProps={{
                   shrink: true,
                 }}
@@ -782,14 +1019,19 @@ export const MarketRates = () => {
                   style: { paddingTop: '8px', paddingBottom: '8px' }
                 }}
               />
-              <Typography>to</Typography>
+              <Typography sx={{ 
+                display: { xs: 'none', sm: 'block' },
+                alignSelf: { xs: 'auto', sm: 'center' }
+              }}>
+                to
+              </Typography>
               <TextField
                 type="date"
                 label="To Date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
                 size="small"
-                style={{width: "200px"}}
+                sx={{width: { xs: "100%", sm: "200px" }}}
                 InputLabelProps={{
                   shrink: true,
                 }}
@@ -807,14 +1049,7 @@ export const MarketRates = () => {
               overflow: "auto",
             }}
           >
-            {/* Display the selected state */}
-            {selectedState && (
-              <Typography variant="h6" sx={{ mt: 2 }}>
-                Selected State: {selectedState}
-              </Typography>
-            )}
-            
-            <GenralTabel rows={row} column={column} />
+            <GenralTabel rows={row} column={column} itemName="market rates" />
           </Box>
         </CardContent>
       </Card>

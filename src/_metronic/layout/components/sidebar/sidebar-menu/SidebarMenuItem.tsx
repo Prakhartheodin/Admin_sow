@@ -11,6 +11,7 @@ type Props = {
   icon?: any
   fontIcon?: string
   hasBullet?: boolean
+  isCollapsed?: boolean
 }
 
 const SidebarMenuItem: FC<Props & WithChildren> = ({
@@ -20,6 +21,7 @@ const SidebarMenuItem: FC<Props & WithChildren> = ({
   icon,
   fontIcon,
   hasBullet = false,
+  isCollapsed = false,
 }) => {
   const {pathname} = useLocation()
   const isActive = checkIsActive(pathname, to)
@@ -41,11 +43,36 @@ const SidebarMenuItem: FC<Props & WithChildren> = ({
   };
 
   return (
-    <div className={`menu-item ${isActive ? 'active' : ''}`} style={{marginTop:"20px"}}>
+    <div className={`menu-item ${isActive ? 'active' : ''}`} style={{marginTop:"20px", padding: '0 12px'}}>
     <Link
       className={clsx('menu-link without-sub', { active: isActive })}
       to={to}
-      style={linkStyle}
+      style={{
+        ...linkStyle,
+        background: isActive 
+          ? 'rgba(255, 255, 255, 0.15)' 
+          : isHovered 
+            ? 'rgba(255, 255, 255, 0.08)' 
+            : 'transparent',
+        backdropFilter: isActive || isHovered ? 'blur(10px)' : 'none',
+        WebkitBackdropFilter: isActive || isHovered ? 'blur(10px)' : 'none',
+        borderRadius: '12px',
+        padding: '12px 16px',
+        border: isActive 
+          ? '1px solid rgba(255, 255, 255, 0.2)' 
+          : isHovered 
+            ? '1px solid rgba(255, 255, 255, 0.1)' 
+            : '1px solid transparent',
+        transition: 'all 0.3s ease-in-out',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '12px',
+        boxShadow: isActive 
+          ? '0 4px 12px rgba(0, 0, 0, 0.15)' 
+          : isHovered 
+            ? '0 2px 8px rgba(0, 0, 0, 0.1)' 
+            : 'none',
+      }}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
@@ -54,22 +81,24 @@ const SidebarMenuItem: FC<Props & WithChildren> = ({
           <span className="bullet bullet-dot"></span>
         </span>
       )}
-      {icon  && (
+      {fontIcon && (
         <span className="menu-icon">
-          {/* <KTSVG path={icon} className="svg-icon-2" /> */}
-          <span >
-      {/* <SVG src={icon} className={"mh-50px"} style={iconStyle} /> */}
-      {icon}
-    </span>
+          <i className={clsx('bi', fontIcon)} style={{ fontSize: '24px', color: isActive ? '#fff' : isHovered ? 'orange' : '#fff' }}></i>
         </span>
       )}
-      {fontIcon && app?.sidebar?.default?.menu?.iconType === 'font' && (
-        <i className={clsx('bi fs-3', fontIcon)}></i>
+      {icon && !fontIcon && (
+        <span className="menu-icon">
+          {icon}
+        </span>
       )}
-      <span className="menu-title" style={linkStyle}>
-        {title}
-      </span>
-      <span className="menu-arrow"></span>
+      {!isCollapsed && (
+        <>
+          <span className="menu-title" style={linkStyle}>
+            {title}
+          </span>
+          <span className="menu-arrow"></span>
+        </>
+      )}
     </Link>
     {children}
   </div>

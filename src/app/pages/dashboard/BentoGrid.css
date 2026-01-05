@@ -1,0 +1,227 @@
+.bento-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--bento-columns, 12), 1fr);
+  gap: var(--bento-gap, 1rem);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Responsive columns and gaps */
+@media (min-width: 768px) {
+  .bento-grid {
+    grid-template-columns: repeat(var(--bento-columns-md, var(--bento-columns, 12)), 1fr);
+    gap: var(--bento-gap-md, var(--bento-gap, 1.25rem));
+  }
+}
+
+@media (min-width: 992px) {
+  .bento-grid {
+    grid-template-columns: repeat(var(--bento-columns-lg, var(--bento-columns-md, var(--bento-columns, 12))), 1fr);
+    gap: var(--bento-gap-lg, var(--bento-gap-md, var(--bento-gap, 1.5rem)));
+  }
+}
+
+@media (min-width: 1200px) {
+  .bento-grid {
+    grid-template-columns: repeat(var(--bento-columns-xl, var(--bento-columns-lg, var(--bento-columns-md, var(--bento-columns, 12)))), 1fr);
+    gap: var(--bento-gap-xl, var(--bento-gap-lg, var(--bento-gap-md, var(--bento-gap, 1.5rem))));
+  }
+}
+
+@media (min-width: 1400px) {
+  .bento-grid {
+    grid-template-columns: repeat(var(--bento-columns-xxl, var(--bento-columns-xl, var(--bento-columns-lg, var(--bento-columns-md, var(--bento-columns, 12))))), 1fr);
+    gap: var(--bento-gap-xxl, var(--bento-gap-xl, var(--bento-gap-lg, var(--bento-gap-md, var(--bento-gap, 1.5rem)))));
+  }
+}
+
+.bento-grid-item {
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Column span utilities */
+.bento-col-span-1 { grid-column: span 1; }
+.bento-col-span-2 { grid-column: span 2; }
+.bento-col-span-3 { grid-column: span 3; }
+.bento-col-span-4 { grid-column: span 4; }
+.bento-col-span-5 { grid-column: span 5; }
+.bento-col-span-6 { grid-column: span 6; }
+.bento-col-span-7 { grid-column: span 7; }
+.bento-col-span-8 { grid-column: span 8; }
+.bento-col-span-9 { grid-column: span 9; }
+.bento-col-span-10 { grid-column: span 10; }
+.bento-col-span-11 { grid-column: span 11; }
+.bento-col-span-12 { grid-column: span 12; }
+
+/* Row span utilities */
+.bento-row-span-1 { grid-row: span 1; }
+.bento-row-span-2 { grid-row: span 2; }
+.bento-row-span-3 { grid-row: span 3; }
+.bento-row-span-4 { grid-row: span 4; }
+
+/* Responsive column spans - Mobile first */
+@media (min-width: 768px) {
+  .bento-col-span-md-1 { grid-column: span 1; }
+  .bento-col-span-md-2 { grid-column: span 2; }
+  .bento-col-span-md-3 { grid-column: span 3; }
+  .bento-col-span-md-4 { grid-column: span 4; }
+  .bento-col-span-md-5 { grid-column: span 5; }
+  .bento-col-span-md-6 { grid-column: span 6; }
+  .bento-col-span-md-7 { grid-column: span 7; }
+  .bento-col-span-md-8 { grid-column: span 8; }
+  .bento-col-span-md-9 { grid-column: span 9; }
+  .bento-col-span-md-10 { grid-column: span 10; }
+  .bento-col-span-md-11 { grid-column: span 11; }
+  .bento-col-span-md-12 { grid-column: span 12; }
+}
+
+@media (min-width: 992px) {
+  .bento-col-span-lg-1 { grid-column: span 1; }
+  .bento-col-span-lg-2 { grid-column: span 2; }
+  .bento-col-span-lg-3 { grid-column: span 3; }
+  .bento-col-span-lg-4 { grid-column: span 4; }
+  .bento-col-span-lg-5 { grid-column: span 5; }
+  .bento-col-span-lg-6 { grid-column: span 6; }
+  .bento-col-span-lg-7 { grid-column: span 7; }
+  .bento-col-span-lg-8 { grid-column: span 8; }
+  .bento-col-span-lg-9 { grid-column: span 9; }
+  .bento-col-span-lg-10 { grid-column: span 10; }
+  .bento-col-span-lg-11 { grid-column: span 11; }
+  .bento-col-span-lg-12 { grid-column: span 12; }
+}
+
+@media (min-width: 1200px) {
+  .bento-col-span-xl-1 { grid-column: span 1; }
+  .bento-col-span-xl-2 { grid-column: span 2; }
+  .bento-col-span-xl-3 { grid-column: span 3; }
+  .bento-col-span-xl-4 { grid-column: span 4; }
+  .bento-col-span-xl-5 { grid-column: span 5; }
+  .bento-col-span-xl-6 { grid-column: span 6; }
+  .bento-col-span-xl-7 { grid-column: span 7; }
+  .bento-col-span-xl-8 { grid-column: span 8; }
+  .bento-col-span-xl-9 { grid-column: span 9; }
+  .bento-col-span-xl-10 { grid-column: span 10; }
+  .bento-col-span-xl-11 { grid-column: span 11; }
+  .bento-col-span-xl-12 { grid-column: span 12; }
+}
+
+@media (min-width: 1400px) {
+  .bento-col-span-xxl-1 { grid-column: span 1; }
+  .bento-col-span-xxl-2 { grid-column: span 2; }
+  .bento-col-span-xxl-3 { grid-column: span 3; }
+  .bento-col-span-xxl-4 { grid-column: span 4; }
+  .bento-col-span-xxl-5 { grid-column: span 5; }
+  .bento-col-span-xxl-6 { grid-column: span 6; }
+  .bento-col-span-xxl-7 { grid-column: span 7; }
+  .bento-col-span-xxl-8 { grid-column: span 8; }
+  .bento-col-span-xxl-9 { grid-column: span 9; }
+  .bento-col-span-xxl-10 { grid-column: span 10; }
+  .bento-col-span-xxl-11 { grid-column: span 11; }
+  .bento-col-span-xxl-12 { grid-column: span 12; }
+}
+
+/* Responsive row spans */
+@media (min-width: 768px) {
+  .bento-row-span-md-1 { grid-row: span 1; }
+  .bento-row-span-md-2 { grid-row: span 2; }
+  .bento-row-span-md-3 { grid-row: span 3; }
+  .bento-row-span-md-4 { grid-row: span 4; }
+}
+
+@media (min-width: 992px) {
+  .bento-row-span-lg-1 { grid-row: span 1; }
+  .bento-row-span-lg-2 { grid-row: span 2; }
+  .bento-row-span-lg-3 { grid-row: span 3; }
+  .bento-row-span-lg-4 { grid-row: span 4; }
+}
+
+@media (min-width: 1200px) {
+  .bento-row-span-xl-1 { grid-row: span 1; }
+  .bento-row-span-xl-2 { grid-row: span 2; }
+  .bento-row-span-xl-3 { grid-row: span 3; }
+  .bento-row-span-xl-4 { grid-row: span 4; }
+}
+
+@media (min-width: 1400px) {
+  .bento-row-span-xxl-1 { grid-row: span 1; }
+  .bento-row-span-xxl-2 { grid-row: span 2; }
+  .bento-row-span-xxl-3 { grid-row: span 3; }
+  .bento-row-span-xxl-4 { grid-row: span 4; }
+}
+
+/* Ensure items take full height when in grid */
+.bento-grid-item {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* When used with magic-bento-card, apply the card styles */
+.bento-grid-item.magic-bento-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  min-height: 200px;
+  width: 100%;
+  max-width: 100%;
+  padding: 1.25em;
+  border-radius: 20px;
+  border: 1px solid var(--border-color, #392e4e);
+  background: var(--background-dark, #060010);
+  font-weight: 300;
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+.bento-grid-item > * {
+  height: 100% !important;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Override card backgrounds when inside magic-bento-card */
+.bento-grid-item.magic-bento-card > .card {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+/* Override fixed heights from widgets */
+.bento-grid-item > .card[style*="height"] {
+  height: 100% !important;
+}
+
+/* Responsive adjustments for cards */
+@media (max-width: 767px) {
+  .bento-grid-item > .card {
+    min-height: 200px;
+  }
+  
+  .bento-grid-item > * {
+    min-height: 200px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  .bento-grid-item > .card {
+    min-height: 220px;
+  }
+}
+
+/* Auto-fit for better mobile experience */
+@media (max-width: 575px) {
+  .bento-grid {
+    grid-template-columns: 1fr !important;
+  }
+  
+  /* Force single column on very small screens */
+  .bento-grid-item {
+    grid-column: span 1 !important;
+  }
+}
+

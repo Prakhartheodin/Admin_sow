@@ -16,7 +16,6 @@ import { Base_url } from '../../Config/BaseUrl';
 import axios from 'axios';
 const column = [
   { name: "Name" },
-  { name: "Email" },
   {name: "Total Products"},
   { name: "Created At" },
   { name: "Action" },
@@ -42,15 +41,35 @@ export const B2BUsers = () => {
       if (response.status === 200) {
         const fetchedCategories = response.data;
         setCategories(fetchedCategories);
-        const FormatedData = fetchedCategories.map((el,index)=>({
-          "Name":el.name,
-          "description":el.description,
-          "Products":"0",
-          "CreatedAt":el.createdAt,
-          "Action":<EditIcon onClick={()=>handelViewClick(el._id)} style={{ color: `${ThemColor.icon}` }} />,
-          "Delete":<DeleteIcon color="error" onClick={()=>deleteUser(el._id)} />
-        }))
+        const FormatedData = fetchedCategories.map((el,index)=>{
+          const rowData = {
+            "Name": (
+              <Box>
+                <Typography component="div" sx={{ fontWeight: 600, fontSize: "14px", color: "#111827" }}>
+                  {el.name || "N/A"}
+                </Typography>
+                <Typography component="div" sx={{ fontSize: "12px", color: "#6b7280", marginTop: "4px" }}>
+                  {el.email || "N/A"}
+                </Typography>
+              </Box>
+            ),
+            "Total Products":"0",
+            "Created At":el.createdAt,
+            "Action":<EditIcon onClick={()=>handelViewClick(el._id)} style={{ color: `${ThemColor.icon}` }} />,
+            "Delete":<DeleteIcon color="error" onClick={()=>deleteUser(el._id)} />
+          };
+          // Explicitly ensure Email key doesn't exist
+          if (rowData["Email"]) {
+            delete rowData["Email"];
+          }
+          if (rowData["email"]) {
+            delete rowData["email"];
+          }
+          return rowData;
+        })
         setrows(FormatedData)
+        console.log('Columns:', column);
+        console.log('Sample row data:', FormatedData[0]);
       } else {
         console.error('Error fetching categories:', response.statusText);
       }
@@ -74,15 +93,33 @@ export const B2BUsers = () => {
   useEffect(()=>{
     fetchUser()
   },[update])
+
+  // Debug: Log column configuration
+  useEffect(() => {
+    console.log('B2BUsers - Column configuration:', column);
+    console.log('B2BUsers - Column names:', column.map(c => c.name));
+    if (rows.length > 0) {
+      console.log('B2BUsers - Sample row keys:', Object.keys(rows[0]));
+    }
+  }, [column, rows])
   return (
     <Box >
 
        <Card>
         <CardContent>
-          <Box style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <Box sx={{
+            display: "flex",
+            flexDirection: { xs: "column", sm: "row" },
+            justifyContent: "space-between",
+            alignItems: { xs: "flex-start", sm: "center" },
+            gap: { xs: 2, sm: 0 }
+          }}>
           
 
-            <Box style={{width:"30%",hieght:"50px"}}>
+            <Box sx={{
+              width: { xs: "100%", sm: "30%" },
+              height: "50px"
+            }}>
             <Autocomplete
         freeSolo
         id="free-solo-2-demo"
@@ -101,9 +138,31 @@ export const B2BUsers = () => {
       />
             </Box>
 
-            <Box>
-              <Button variant='contained' startIcon={<AddCircle />} onClick={handelAddUser} style={{backgroundColor:`${ThemColor.buttons}`,marginRight:"15px"}}>Create new</Button>
-              <Button variant='contained' style={{backgroundColor:`${ThemColor.buttons}`}}>
+            <Box sx={{
+              display: "flex",
+              flexDirection: { xs: "column", sm: "row" },
+              gap: { xs: 1, sm: 0 },
+              width: { xs: "100%", sm: "auto" }
+            }}>
+              <Button 
+                variant='contained' 
+                startIcon={<AddCircle />} 
+                onClick={handelAddUser} 
+                sx={{
+                  backgroundColor: `${ThemColor.buttons}`,
+                  marginRight: { xs: 0, sm: "15px" },
+                  width: { xs: "100%", sm: "auto" }
+                }}
+              >
+                Create new
+              </Button>
+              <Button 
+                variant='contained' 
+                sx={{
+                  backgroundColor: `${ThemColor.buttons}`,
+                  width: { xs: "100%", sm: "auto" }
+                }}
+              >
                 <TuneIcon />
               </Button>
             </Box>
@@ -112,10 +171,12 @@ export const B2BUsers = () => {
         </CardContent>
        </Card>
 
-       <Box style={{marginTop:"-2px"}}>
-       
+       <Box sx={{
+         marginTop: "-2px",
+         width: "100%",
+         overflowX: "auto"
+       }}>
           <GenralTabel column={column} rows={rows} />
-        
        </Box>
    </Box>
   )
